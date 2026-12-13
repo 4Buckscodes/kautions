@@ -27,5 +27,17 @@ if (shouldMigrate) {
   console.log(`[vercel-build] ${vercelEnv} build: skipping migrations (set MIGRATE_ON_PREVIEW=true to enable)`);
 }
 
+// Prove evidence storage works with this deployment's credentials (result visible in the build log).
+if ((process.env.OBJECT_STORE ?? "local") === "s3") {
+  const { objectStoreSelfTest } = await import("../src/core/evidence/self-test");
+  try {
+    const r = await objectStoreSelfTest();
+    console.log(`[vercel-build] object store OK: ${r.store} write-once round trip with SHA-256 verified in ${r.ms}ms (${r.key})`);
+  } catch (err) {
+    const e = err as { name?: string; message?: string; $metadata?: { httpStatusCode?: number } };
+    console.warn(`[vercel-build] WARNING object store check FAILED: ${e.name ?? "Error"} (HTTP ${e.$metadata?.httpStatusCode ?? "?"}): ${e.message}`);
+  }
+}
+
 const build = spawnSync("npx", ["next", "build"], { stdio: "inherit", env: process.env });
 process.exit(build.status ?? 1);
