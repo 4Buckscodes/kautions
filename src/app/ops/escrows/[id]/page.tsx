@@ -7,6 +7,7 @@ import { users } from "@/core/db/schema";
 import { AppError } from "@/core/errors";
 import { Badge, fmt, fmtDate, humanize, StateBadge } from "@/components/ui";
 import { AdjudicationForm } from "./adjudication-form";
+import { RedispatchButton } from "./redispatch-button";
 
 export const dynamic = "force-dynamic";
 
@@ -153,6 +154,25 @@ export default async function OpsEscrow({ params }: { params: Promise<{ id: stri
                     ))}
                 </div>
               )}
+            </section>
+          )}
+
+          {graph.transactions.some((t) => t.status === "FAILED" && t.txType !== "COLLECTION") && (
+            <section className="card stack">
+              <h2>Failed payouts</h2>
+              {graph.transactions
+                .filter((t) => t.status === "FAILED" && t.txType !== "COLLECTION")
+                .map((t) => (
+                  <div key={t.id} className="alert alert-error">
+                    <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+                      <span>
+                        <strong>{t.txType}</strong> {fmt(t.amountKobo, cur)} to {t.recipientId === escrow.payer_id ? lx.deposit_payer : lx.deposit_holder}: {t.failureReason}
+                        {t.payoutAttempt > 0 && ` (attempt ${t.payoutAttempt + 1})`}
+                      </span>
+                      <RedispatchButton transactionId={t.id} escrowId={escrow.id} />
+                    </div>
+                  </div>
+                ))}
             </section>
           )}
 

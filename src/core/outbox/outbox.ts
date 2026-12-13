@@ -107,6 +107,7 @@ export async function flushOutbox(opts: { limit?: number; db?: Db } = {}): Promi
         const attempts = ev.attempts + 1;
         const dead = attempts >= MAX_ATTEMPTS;
         failed++;
+        if (dead && ev.kind === "PAYOUT") await deadLetterPayout(db, ev).catch(() => undefined);
         log.warn("outbox.delivery_failed", { id: ev.id, kind: ev.kind, eventType: ev.eventType, attempts, dead, error: (err as Error).message });
         await db
           .update(outboxEvents)
@@ -171,42 +172,72 @@ async function deliverNotification(db: Db, ev: OutboxRow) {
   await getAdapters().notification.sendSms(user.phone, p.text);
 }
 
+export const PAYOUT_TYPES = ["PARTIAL_RELEASE", "FULL_REFUND", "PAYOUT_HOLDER", "PAYOUT_PAYER"] as const;
+
+/** Provider reference for a payout attempt. A re-dispatch after a failure gets a fresh reference. */
+export const payoutReference = (t: { idempotencyKey: string; payoutAttempt: number }) =>
+  t.payoutAttempt === 0 ? t.idempotencyKey : `${t.idempotencyKey}#${t.payoutAttempt}`;
+
 async function dispatchPayout(db: Db, ev: OutboxRow) {
   const { transaction_id } = ev.payloadJson as { transaction_id: string };
   const [t] = await db.select().from(transactions).where(eq(transactions.id, transaction_id));
   if (!t) throw new Error(`transaction ${transaction_id} not found`);
-  if (t.status === "SUCCESS") return;
+  if (t.status !== "PENDING") return; // settled, or failed and awaiting an operator re-dispatch
+  if (t.psspTxRef) return; // already accepted by the provider; webhook / reconciliation will settle it
   const [escrow] = await db.select().from(escrows).where(eq(escrows.id, t.escrowId));
+  const [u] = await db.select().from(users).where(eq(users.id, t.recipientId!));
+  if (!u?.bankCode || !u.accountNumber) throw new Error(`payout account missing for user ${t.recipientId}`);
   const res = await getAdapters().payment.transfer({
     amountKobo: t.amountKobo,
     currency: escrow!.currency,
-    recipientId: t.recipientId!,
-    reference: t.idempotencyKey,
+    recipient: { userId: u.id, name: u.fullName, bankCode: u.bankCode, accountNumber: u.accountNumber },
+    reference: payoutReference(t),
+    narration: `Kautions ${t.txType.toLowerCase().replace(/_/g, " ")} ${t.escrowId.slice(0, 8)}`,
   });
-  if (res.status !== "SUCCESS") {
+  if (res.status === "FAILED") {
     await db.update(transactions).set({ failureReason: res.failureReason ?? "transfer failed", updatedAt: new Date() }).where(eq(transactions.id, t.id));
     throw new Error(`payout ${t.idempotencyKey} failed: ${res.failureReason}`);
   }
   await withTx(async (tx) => {
+    const [row] = await tx.select().from(transactions).where(eq(transactions.id, t.id)).for("update");
+    if (row!.status !== "PENDING") return;
+    if (res.status === "PENDING") {
+      await tx.update(transactions).set({ psspTxRef: res.providerRef, failureReason: null, updatedAt: new Date() }).where(eq(transactions.id, t.id));
+      return;
+    }
     await tx
       .update(transactions)
       .set({ status: "SUCCESS", psspTxRef: res.providerRef, failureReason: null, updatedAt: new Date() })
       .where(eq(transactions.id, t.id));
     await maybeEmitReleased(tx, t.escrowId);
   }, db);
-  log.info("payout.completed", { escrowId: t.escrowId, txType: t.txType, amountKobo: t.amountKobo, reference: t.idempotencyKey });
+  log.info(res.status === "PENDING" ? "payout.accepted" : "payout.completed", { escrowId: t.escrowId, txType: t.txType, amountKobo: t.amountKobo, providerRef: res.providerRef });
+}
+
+/** The outbox gave up on a payout: surface it as FAILED so an operator can re-dispatch it. */
+async function deadLetterPayout(db: Db, ev: OutboxRow) {
+  const { transaction_id } = ev.payloadJson as { transaction_id: string };
+  await withTx(async (tx) => {
+    const [t] = await tx.select().from(transactions).where(eq(transactions.id, transaction_id)).for("update");
+    if (!t || t.status !== "PENDING" || t.psspTxRef) return;
+    await tx.update(transactions).set({ status: "FAILED", updatedAt: new Date() }).where(eq(transactions.id, t.id));
+    const [e] = await tx.select().from(escrows).where(eq(escrows.id, t.escrowId));
+    await Outbox.opsAlert(tx, e!, "payout.failed", `Payout ${t.txType} of ${t.amountKobo} on escrow ${t.escrowId} failed after retries: ${t.failureReason}`, "high");
+  }, db);
 }
 
 const TERMINAL_RELEASED = new Set(["ADJUDICATED_AND_SETTLED", "REFUNDED_FULL"]);
 
 /** escrow.released fires exactly once: held balance is zero and every payout has settled. */
-async function maybeEmitReleased(tx: Tx, escrowId: string) {
+export async function maybeEmitReleased(tx: Tx, escrowId: string) {
   const [e] = await tx.select().from(escrows).where(eq(escrows.id, escrowId)).for("update");
   if (!e || e.heldBalanceKobo !== 0 || !TERMINAL_RELEASED.has(e.state)) return;
   const pending = await tx
     .select({ id: transactions.id })
     .from(transactions)
-    .where(and(eq(transactions.escrowId, escrowId), inArray(transactions.status, ["PENDING", "FAILED"])))
+    // Only payouts gate the release. A declined, expired or superseded collection attempt is not
+    // money owed to anyone (a late payment on one is flagged as a duplicate separately).
+    .where(and(eq(transactions.escrowId, escrowId), inArray(transactions.txType, [...PAYOUT_TYPES]), inArray(transactions.status, ["PENDING", "FAILED"])))
     .limit(1);
   if (pending.length) return;
   const already = await tx
