@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { after } from "next/server";
+import { maybeRunSweeps } from "@/core/timers/opportunistic";
 import { listOpsEscrows } from "@/core/escrow/queries";
 import { ProfileRegistry } from "@/core/profiles/registry";
 import { ESCROW_STATES } from "@/core/db/schema";
@@ -10,6 +12,7 @@ export const dynamic = "force-dynamic";
 const SLA_TONE = { ok: "ok", due_soon: "warn", breached: "danger", none: "neutral" } as const;
 
 export default async function OpsQueue({ searchParams }: { searchParams: Promise<{ profile_id?: string; state?: string }> }) {
+  after(maybeRunSweeps); // opening the console also runs any overdue timers
   const sp = await searchParams;
   const profileId = sp.profile_id || undefined;
   const state = sp.state || undefined;
