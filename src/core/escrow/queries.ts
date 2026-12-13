@@ -68,6 +68,7 @@ export async function getEscrowGraph(actor: Actor, escrowId: string) {
       version: profile.version,
       lexicon: profile.lexicon,
       time_windows: profile.time_windows,
+      feature_flags: profile.feature_flags,
       evidence_schema: profile.evidence_schema,
       claim_reason_taxonomy: profile.claim_reason_taxonomy,
     },

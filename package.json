@@ -16,7 +16,7 @@
     "db:reset": "tsx scripts/migrate.ts --reset && tsx scripts/seed.ts",
     "db:studio": "drizzle-kit studio",
     "worker": "tsx scripts/worker.ts",
-    "demo": "bash scripts/demo.sh",
+    "demo": "tsx scripts/demo.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
