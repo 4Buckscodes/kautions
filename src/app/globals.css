@@ -128,3 +128,47 @@ table.grid tr.row-link:hover td { background: #faf8f2; }
 .split-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--line); }
 .split-bar span:first-child { background: var(--brand); }
 .split-bar span:last-child { background: var(--accent); }
+
+/* ---------- public Kautions landing page ---------- */
+.app-header { padding: 1.1rem clamp(1.1rem, 5vw, 3.25rem) 2.2rem; }
+.app-header .brand { font-size: 1.05rem; }
+.hero-copy { max-width: 760px; padding: clamp(2.2rem, 8vw, 5.2rem) 0 1.1rem; }
+.eyebrow { display: inline-block; color: #f2c14e; font-size: .7rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; margin-bottom: .8rem; }
+.eyebrow.dark { color: var(--brand); }
+.app-header h1 { font-size: clamp(2.2rem, 7vw, 4.1rem); line-height: 1.04; letter-spacing: -.045em; max-width: 720px; margin: 0 0 1rem; }
+.app-header .sub { max-width: 650px; font-size: clamp(1rem, 2.5vw, 1.18rem); line-height: 1.65; opacity: .9; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.5rem; max-width: 440px; }
+.hero-actions .btn { width: auto; min-width: 160px; }
+.hero-primary { background: #f2c14e; color: #14201b; }
+.hero-secondary { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.45); }
+.trust-line { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.35rem; color: #dce9e1; font-size: .75rem; }
+.trust-line span { color: #f2c14e; font-size: .55rem; align-self: center; }
+.landing-main { width: 100%; max-width: 1100px; margin: 0 auto; padding: 1.4rem clamp(1rem, 4vw, 2rem) 2.5rem; gap: 2.2rem; }
+.intro-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 1rem; }
+.intro-panel { padding: 1.3rem .5rem; }
+.intro-panel h2, .section-heading h2, .party-panel h2 { font-size: clamp(1.6rem, 4vw, 2.35rem); letter-spacing: -.035em; line-height: 1.12; }
+.intro-panel p, .section-heading p, .principle-card p, .party-panel p { color: var(--muted); line-height: 1.65; }
+.principle-card { background: #e9efe9; border: 1px solid #d7e3d9; padding: 1.4rem; border-radius: 16px; }
+.principle-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: var(--brand); color: #fff; font-size: 1.2rem; font-weight: 800; margin-bottom: 1.1rem; }
+.principle-card h3 { font-size: 1.2rem; line-height: 1.3; }
+.how-section { display: grid; gap: 1.1rem; }
+.section-heading { max-width: 620px; }
+.steps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
+.step-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 1rem; min-height: 180px; }
+.step-number { font-family: var(--mono); color: var(--brand); font-size: .78rem; font-weight: 800; }
+.step-card h3 { margin-top: 1.1rem; font-size: 1rem; }
+.step-card p { color: var(--muted); font-size: .86rem; line-height: 1.55; }
+.party-panel { display: grid; grid-template-columns: 1.15fr .85fr; gap: 1.5rem; align-items: center; background: var(--ink); color: #f6f4ef; padding: clamp(1.2rem, 4vw, 2rem); border-radius: 18px; }
+.party-panel h2 { color: #fff; }
+.party-panel p, .party-panel small { color: #c2ccc6; }
+.party-panel small { line-height: 1.5; display: block; }
+.party-actions { display: grid; gap: .65rem; }
+.party-action { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); padding: 1rem; border-radius: 12px; display: grid; gap: .25rem; }
+.party-action span { color: #c2ccc6; font-size: .83rem; }
+.landing-footer { max-width: 1100px; width: 100%; margin: 0 auto; padding: 1.3rem 2rem 2rem; justify-content: space-between; flex-wrap: wrap; gap: .8rem; }
+.footer-copy { display: grid; gap: .15rem; font-size: .8rem; }
+.footer-copy span { color: var(--muted); }
+.ops-link { font-size: .8rem; color: var(--muted); text-decoration: none; }
+.ops-link:hover { color: var(--brand); text-decoration: underline; }
+@media (max-width: 760px) { .intro-grid, .party-panel { grid-template-columns: 1fr; } .steps-grid { grid-template-columns: repeat(2, 1fr); } .intro-panel { padding: .4rem 0; } }
+@media (max-width: 420px) { .steps-grid { grid-template-columns: 1fr; } .step-card { min-height: auto; } .hero-actions { display: grid; } .hero-actions .btn { width: 100%; } }
