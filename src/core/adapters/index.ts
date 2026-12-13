@@ -24,7 +24,11 @@ function build(): Adapters {
       paystack: () => {
         const secretKey = process.env.PAYSTACK_SECRET_KEY;
         if (!secretKey) throw new Error("PAYMENT_PROVIDER=paystack requires PAYSTACK_SECRET_KEY");
-        return new PaystackAdapter({ secretKey, baseUrl: process.env.PAYSTACK_BASE_URL || undefined });
+        return new PaystackAdapter({
+          secretKey,
+          webhookSecret: process.env.PAYSTACK_WEBHOOK_SECRET || undefined,
+          baseUrl: process.env.PAYSTACK_BASE_URL || undefined,
+        });
       },
     }),
     notification: pick<INotificationProvider>("NOTIFICATION_PROVIDER", "console", { console: () => new ConsoleNotificationAdapter() }),

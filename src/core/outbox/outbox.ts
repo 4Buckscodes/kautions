@@ -235,7 +235,9 @@ export async function maybeEmitReleased(tx: Tx, escrowId: string) {
   const pending = await tx
     .select({ id: transactions.id })
     .from(transactions)
-    .where(and(eq(transactions.escrowId, escrowId), inArray(transactions.status, ["PENDING", "FAILED"])))
+    // Only payouts gate the release. A declined, expired or superseded collection attempt is not
+    // money owed to anyone (a late payment on one is flagged as a duplicate separately).
+    .where(and(eq(transactions.escrowId, escrowId), inArray(transactions.txType, [...PAYOUT_TYPES]), inArray(transactions.status, ["PENDING", "FAILED"])))
     .limit(1);
   if (pending.length) return;
   const already = await tx

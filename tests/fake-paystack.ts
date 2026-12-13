@@ -19,6 +19,7 @@ export class FakePaystack {
   serverError = false;
   private seq = 0;
 
+  readonly webhookSecret = "whsec_fakesigningsecret456";
   constructor(readonly secretKey = "sk_test_fakekey123") {}
 
   fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -81,9 +82,17 @@ export class FakePaystack {
     return createHmac("sha512", this.secretKey).update(body).digest("hex");
   }
 
+  /** Paystack-Signature: HMAC-SHA512 of `${t}.${body}` keyed with the whsec_ signing secret. */
+  signModern(body: string, t = Math.floor(Date.now() / 1000), secret = this.webhookSecret) {
+    return `t=${t},v1=whk_test01:${createHmac("sha512", secret).update(`${t}.${body}`).digest("hex")}`;
+  }
+
   webhook(event: string, data: Record<string, unknown>) {
     const body = JSON.stringify({ event, data });
-    return { body, headers: { "content-type": "application/json", "x-paystack-signature": this.sign(body) } };
+    return {
+      body,
+      headers: { "content-type": "application/json", "paystack-signature": this.signModern(body), "x-paystack-signature": this.sign(body) } as Record<string, string>,
+    };
   }
 
   /** The customer completes the hosted checkout (or the bank confirms a pending charge). */

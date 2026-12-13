@@ -18,7 +18,7 @@ describe("PaystackAdapter (against a fake Paystack API)", () => {
   let ps: PaystackAdapter;
   beforeEach(() => {
     fake = new FakePaystack();
-    ps = new PaystackAdapter({ secretKey: fake.secretKey, fetchImpl: fake.fetch });
+    ps = new PaystackAdapter({ secretKey: fake.secretKey, webhookSecret: fake.webhookSecret, fetchImpl: fake.fetch });
   });
 
   it("derives references valid for both transactions and transfers, deterministically", () => {
@@ -100,6 +100,27 @@ describe("PaystackAdapter (against a fake Paystack API)", () => {
     const other = fake.webhook("subscription.create", {});
     expect(ps.parseWebhook(new Headers(other.headers), new TextEncoder().encode(other.body))).toBeNull();
   });
+
+  it("verifies the Paystack-Signature header (timestamp, whsec_ secret, rotation) and the legacy header on its own", () => {
+    const enc = (b: string) => new TextEncoder().encode(b);
+    const body = JSON.stringify({ event: "charge.success", data: { reference: "kt-x", amount: 500, currency: "NGN" } });
+    const now = Math.floor(Date.now() / 1000);
+    const modernOnly = (sig: string) => new Headers({ "paystack-signature": sig });
+
+    expect(ps.parseWebhook(modernOnly(fake.signModern(body, now)), enc(body))).toMatchObject({ kind: "charge", status: "SUCCESS", providerRef: "kt-x" });
+    // Rotation: an old-secret v1 next to a current one still verifies.
+    const rotated = `t=${now},v1=whk_old:${"a".repeat(128)},` + fake.signModern(body, now).split(",")[1];
+    expect(ps.parseWebhook(modernOnly(rotated), enc(body))).not.toBeNull();
+    // Outside the 300 s window, wrong secret, or tampered body: rejected.
+    expect(() => ps.parseWebhook(modernOnly(fake.signModern(body, now - 301)), enc(body))).toThrow(WebhookSignatureError);
+    expect(() => ps.parseWebhook(modernOnly(fake.signModern(body, now, "whsec_other")), enc(body))).toThrow(WebhookSignatureError);
+    expect(() => ps.parseWebhook(modernOnly(fake.signModern(body, now)), enc(body.replace("500", "501")))).toThrow(WebhookSignatureError);
+    // Legacy header alone (integration still has a secret key, no whsec_ configured yet).
+    const legacyOnly = new PaystackAdapter({ secretKey: fake.secretKey, fetchImpl: fake.fetch });
+    expect(legacyOnly.parseWebhook(new Headers({ "x-paystack-signature": fake.sign(body) }), enc(body))).not.toBeNull();
+    expect(() => legacyOnly.parseWebhook(modernOnly(fake.signModern(body, now)), enc(body))).toThrow(WebhookSignatureError);
+    expect(() => new PaystackAdapter({ secretKey: fake.secretKey, webhookSecret: "sk_test_wrong" })).toThrow(/whsec_/);
+  });
 });
 
 describe("escrow lifecycle on Paystack (async charges, transfers and webhooks)", () => {
@@ -107,7 +128,7 @@ describe("escrow lifecycle on Paystack (async charges, transfers and webhooks)",
   beforeEach(async () => {
     await resetDatabase();
     fake = new FakePaystack();
-    setAdapters({ payment: new PaystackAdapter({ secretKey: fake.secretKey, fetchImpl: fake.fetch }) });
+    setAdapters({ payment: new PaystackAdapter({ secretKey: fake.secretKey, webhookSecret: fake.webhookSecret, fetchImpl: fake.fetch }) });
   });
 
   const webhook = async (w: { body: string; headers: Record<string, string> }) => {
@@ -237,6 +258,125 @@ describe("escrow lifecycle on Paystack (async charges, transfers and webhooks)",
     await flushOutbox();
     expect(await released()).toHaveLength(1);
     expect((await api("POST", `/v1/ops/transactions/${payout!.id}/redispatch`, {}, { key: OPS_KEY })).status).toBe(409);
+  });
+
+  const released = (id: string) => db().select().from(outboxEvents).where(and(eq(outboxEvents.escrowId, id), eq(outboxEvents.eventType, "escrow.released")));
+
+  it("a declined first payment attempt does not block escrow.released", async () => {
+    fake.chargeAuthStatus = "failed";
+    const e = await createEscrowRecord();
+    expect((await api("POST", `/v1/escrows/${e.id}/fund`, { pssp_token: "AUTH_bad" })).status).toBe(402);
+    fake.chargeAuthStatus = "success";
+    expect((await api("POST", `/v1/escrows/${e.id}/fund`, { pssp_token: "AUTH_good" })).status).toBe(200);
+    fake.transferStatus = "success";
+    await checkIn(e.id);
+    await checkOut(e.id);
+    const claim = await api("POST", `/v1/escrows/${e.id}/claims`, { filer_id: DEMO.holderId, reason_code: "appliance_damage", amount_kobo: 4_000_000, description: "TV" });
+    await flushOutbox();
+    await api("POST", `/v1/claims/${claim.body.claim.id}/respond`, { action: "ACCEPT" });
+    await flushOutbox();
+    await flushOutbox();
+    expect((await escrowRow(e.id)).state).toBe("ADJUDICATED_AND_SETTLED");
+    expect(await released(e.id)).toHaveLength(1);
+  });
+
+  it("a card charge whose response is lost is still booked from the webhook", async () => {
+    const e = await createEscrowRecord();
+    let lose = true;
+    setAdapters({
+      payment: new PaystackAdapter({
+        secretKey: fake.secretKey,
+        fetchImpl: async (i, init) => {
+          const res = await fake.fetch(i, init); // Paystack processes the charge...
+          if (lose && String(i).endsWith("/transaction/charge_authorization")) throw new Error("socket hang up"); // ...but we never hear back
+          return res;
+        },
+      }),
+    });
+    expect((await api("POST", `/v1/escrows/${e.id}/fund`, { pssp_token: "AUTH_card" })).status).toBe(503);
+    lose = false;
+    const [t] = await txOf(e.id, "COLLECTION");
+    expect(t!.psspTxRef).toBe(ref(t!.idempotencyKey)); // recorded before the call
+    const w = await webhook(fake.webhook("charge.success", fake.transactions.get(t!.psspTxRef!)!));
+    expect(w.body.applied).toBe(true);
+    expect((await escrowRow(e.id)).state).toBe("FUNDED");
+  });
+
+  it("a card charge whose response is lost is found by reconciliation when the webhook is missed too", async () => {
+    const e = await createEscrowRecord();
+    setAdapters({
+      payment: new PaystackAdapter({
+        secretKey: fake.secretKey,
+        fetchImpl: async (i, init) => {
+          const res = await fake.fetch(i, init);
+          if (String(i).endsWith("/transaction/charge_authorization")) throw new Error("socket hang up");
+          return res;
+        },
+      }),
+    });
+    await api("POST", `/v1/escrows/${e.id}/fund`, { pssp_token: "AUTH_card" });
+    await reconcilePendingPayments(new Date(Date.now() + 30 * 60_000));
+    expect((await escrowRow(e.id)).state).toBe("FUNDED");
+  });
+
+  it("a payment reference checked before Paystack knows it can be claimed again later", async () => {
+    const e = await createEscrowRecord();
+    expect((await api("POST", `/v1/escrows/${e.id}/fund`, { pssp_token: "popup-ref-123" })).status).toBe(402);
+    fake.transactions.set("popup-ref-123", { reference: "popup-ref-123", amount: 10_500_000, currency: "NGN", status: "success", email: "e@x.co", gateway_response: "Approved" });
+    expect((await api("POST", `/v1/escrows/${e.id}/fund`, { pssp_token: "popup-ref-123" })).status).toBe(200);
+    expect((await escrowRow(e.id)).state).toBe("FUNDED");
+  });
+
+  it("an amount mismatch alerts once and is left to an operator, not re-checked forever", async () => {
+    const e = await createEscrowRecord();
+    const co = await api("POST", `/v1/escrows/${e.id}/checkout`, {});
+    const wrong = fake.pay(co.body.provider_ref, { amount: 100 });
+    await webhook(wrong);
+    await webhook(wrong); // Paystack retry
+    let checked = 0;
+    for (let i = 1; i <= 3; i++) checked += (await reconcilePendingPayments(new Date(Date.now() + i * 6 * 60_000))).checked;
+    expect(checked).toBe(0);
+    const alerts = await db().select().from(outboxEvents).where(and(eq(outboxEvents.escrowId, e.id), eq(outboxEvents.eventType, "payment.amount_mismatch")));
+    expect(alerts).toHaveLength(1);
+  });
+
+  it("re-dispatch after the outbox gave up checks the previous attempt and never pays twice", async () => {
+    const e = await createEscrowRecord();
+    await api("POST", `/v1/escrows/${e.id}/fund`, { pssp_token: "AUTH_card" });
+    await checkIn(e.id);
+    await checkOut(e.id);
+    let outage = true;
+    setAdapters({
+      payment: new PaystackAdapter({
+        secretKey: fake.secretKey,
+        fetchImpl: async (i, init) => {
+          const url = String(i);
+          if (outage && url.endsWith("/transfer")) {
+            await fake.fetch(i, init); // Paystack accepts the transfer, the response is lost
+            throw new Error("timeout");
+          }
+          if (outage && url.includes("/verify/")) throw new Error("timeout");
+          return fake.fetch(i, init);
+        },
+      }),
+    });
+    await api("POST", `/v1/escrows/${e.id}/claims`, { filer_id: DEMO.holderId, reason_code: "missing_items", amount_kobo: 1_000_000, description: "x" });
+    for (let i = 0; i < 10; i++) {
+      await db().update(outboxEvents).set({ nextAttemptAt: new Date(0) }).where(eq(outboxEvents.status, "PENDING"));
+      await flushOutbox();
+    }
+    const [t] = await txOf(e.id, "PARTIAL_RELEASE");
+    expect(t!.status).toBe("FAILED"); // dead-lettered
+
+    // Still down: refuse rather than guess.
+    expect((await api("POST", `/v1/ops/transactions/${t!.id}/redispatch`, {}, { key: OPS_KEY })).status).toBe(503);
+
+    outage = false;
+    const re = await api("POST", `/v1/ops/transactions/${t!.id}/redispatch`, {}, { key: OPS_KEY });
+    expect(re.status).toBe(200);
+    expect(re.body.transaction).toMatchObject({ status: "PENDING", payout_attempt: 0, pssp_tx_ref: ref(t!.idempotencyKey) });
+    await flushOutbox();
+    expect([...fake.transfers.values()].filter((x) => x.amount === t!.amountKobo)).toHaveLength(1);
   });
 
   it("a Paystack outage leaves payouts queued for retry instead of failing them", async () => {

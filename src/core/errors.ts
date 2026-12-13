@@ -51,6 +51,12 @@ export class IdempotencyConflictError extends AppError {
     super("IdempotencyConflictError", message, 409);
   }
 }
+/** The payment provider could not be reached or answered with a server error; the outcome is unknown. */
+export class PaymentProviderUnavailableError extends AppError {
+  constructor(message: string) {
+    super("PaymentProviderUnavailableError", message, 503);
+  }
+}
 export class PaymentFailedError extends AppError {
   constructor(message: string) {
     super("PaymentFailedError", message, 402);
