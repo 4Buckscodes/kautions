@@ -96,9 +96,9 @@ Webhooks: `escrow.funded`, `checkin.recorded`, `checkout.recorded`, `claim.filed
 
 ## Payments: Paystack
 
-Set `PAYMENT_PROVIDER=paystack` and `PAYSTACK_SECRET_KEY=sk_test_...` (or `sk_live_...`). Then, in the Paystack dashboard:
+Set `PAYMENT_PROVIDER=paystack`, `PAYSTACK_SECRET_KEY=sk_test_...` (or `sk_live_...`) and `PAYSTACK_WEBHOOK_SECRET=whsec_...`. Then, in the Paystack dashboard:
 
-1. **Webhook URL** → `https://<your-host>/v1/webhooks/psp`. Requests are authenticated by the `x-paystack-signature` HMAC-SHA512 header.
+1. **Webhook URL** → `https://<your-host>/v1/webhooks/psp`. Requests are authenticated by HMAC-SHA512: the `Paystack-Signature` header (keyed with the `whsec_` webhook signing secret, timestamped, 5-minute replay window, several `v1` entries during secret rotation) or the legacy `x-paystack-signature` header (keyed with the secret key). Either one verifying is enough. Don't delete the secret key in the dashboard before `PAYSTACK_WEBHOOK_SECRET` is set, or webhooks will be rejected.
 2. **Transfers**: turn off OTP for transfers (otherwise API payouts come back as `otp` and are marked failed), and keep a Paystack balance to pay out from.
 3. Payer and holder users need `bank_code` + `account_number` for payouts (Paystack transfer recipients are created on first payout).
 

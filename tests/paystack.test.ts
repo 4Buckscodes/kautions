@@ -18,7 +18,7 @@ describe("PaystackAdapter (against a fake Paystack API)", () => {
   let ps: PaystackAdapter;
   beforeEach(() => {
     fake = new FakePaystack();
-    ps = new PaystackAdapter({ secretKey: fake.secretKey, fetchImpl: fake.fetch });
+    ps = new PaystackAdapter({ secretKey: fake.secretKey, webhookSecret: fake.webhookSecret, fetchImpl: fake.fetch });
   });
 
   it("derives references valid for both transactions and transfers, deterministically", () => {
@@ -100,6 +100,27 @@ describe("PaystackAdapter (against a fake Paystack API)", () => {
     const other = fake.webhook("subscription.create", {});
     expect(ps.parseWebhook(new Headers(other.headers), new TextEncoder().encode(other.body))).toBeNull();
   });
+
+  it("verifies the Paystack-Signature header (timestamp, whsec_ secret, rotation) and the legacy header on its own", () => {
+    const enc = (b: string) => new TextEncoder().encode(b);
+    const body = JSON.stringify({ event: "charge.success", data: { reference: "kt-x", amount: 500, currency: "NGN" } });
+    const now = Math.floor(Date.now() / 1000);
+    const modernOnly = (sig: string) => new Headers({ "paystack-signature": sig });
+
+    expect(ps.parseWebhook(modernOnly(fake.signModern(body, now)), enc(body))).toMatchObject({ kind: "charge", status: "SUCCESS", providerRef: "kt-x" });
+    // Rotation: an old-secret v1 next to a current one still verifies.
+    const rotated = `t=${now},v1=whk_old:${"a".repeat(128)},` + fake.signModern(body, now).split(",")[1];
+    expect(ps.parseWebhook(modernOnly(rotated), enc(body))).not.toBeNull();
+    // Outside the 300 s window, wrong secret, or tampered body: rejected.
+    expect(() => ps.parseWebhook(modernOnly(fake.signModern(body, now - 301)), enc(body))).toThrow(WebhookSignatureError);
+    expect(() => ps.parseWebhook(modernOnly(fake.signModern(body, now, "whsec_other")), enc(body))).toThrow(WebhookSignatureError);
+    expect(() => ps.parseWebhook(modernOnly(fake.signModern(body, now)), enc(body.replace("500", "501")))).toThrow(WebhookSignatureError);
+    // Legacy header alone (integration still has a secret key, no whsec_ configured yet).
+    const legacyOnly = new PaystackAdapter({ secretKey: fake.secretKey, fetchImpl: fake.fetch });
+    expect(legacyOnly.parseWebhook(new Headers({ "x-paystack-signature": fake.sign(body) }), enc(body))).not.toBeNull();
+    expect(() => legacyOnly.parseWebhook(modernOnly(fake.signModern(body, now)), enc(body))).toThrow(WebhookSignatureError);
+    expect(() => new PaystackAdapter({ secretKey: fake.secretKey, webhookSecret: "sk_test_wrong" })).toThrow(/whsec_/);
+  });
 });
 
 describe("escrow lifecycle on Paystack (async charges, transfers and webhooks)", () => {
@@ -107,7 +128,7 @@ describe("escrow lifecycle on Paystack (async charges, transfers and webhooks)",
   beforeEach(async () => {
     await resetDatabase();
     fake = new FakePaystack();
-    setAdapters({ payment: new PaystackAdapter({ secretKey: fake.secretKey, fetchImpl: fake.fetch }) });
+    setAdapters({ payment: new PaystackAdapter({ secretKey: fake.secretKey, webhookSecret: fake.webhookSecret, fetchImpl: fake.fetch }) });
   });
 
   const webhook = async (w: { body: string; headers: Record<string, string> }) => {

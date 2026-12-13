@@ -46,8 +46,19 @@ export class PaystackAdapter implements IPaymentProvider {
   private readonly timeoutMs: number;
   private readonly recipients = new Map<string, string>();
 
-  constructor(private readonly opts: { secretKey: string; baseUrl?: string; fetchImpl?: FetchFn; timeoutMs?: number }) {
+  constructor(
+    private readonly opts: {
+      secretKey: string;
+      /** Webhook signing secret (whsec_...) from Developers > API configuration; verifies `Paystack-Signature`. */
+      webhookSecret?: string;
+      baseUrl?: string;
+      fetchImpl?: FetchFn;
+      timeoutMs?: number;
+      now?: () => number;
+    },
+  ) {
     if (!/^sk_(test|live)_\w+$/.test(opts.secretKey)) throw new Error("PAYSTACK_SECRET_KEY must look like sk_test_... or sk_live_...");
+    if (opts.webhookSecret !== undefined && !opts.webhookSecret.startsWith("whsec_")) throw new Error("PAYSTACK_WEBHOOK_SECRET must start with whsec_");
     this.baseUrl = (opts.baseUrl ?? "https://api.paystack.co").replace(/\/$/, "");
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.timeoutMs = opts.timeoutMs ?? 15_000;
@@ -210,11 +221,44 @@ export class PaystackAdapter implements IPaymentProvider {
 
   // ------------------------------------------------------------------ webhooks
 
-  /** Paystack signs the raw body with HMAC-SHA512 using the secret key, in `x-paystack-signature`. */
+  /**
+   * Paystack sends two signatures (https://paystack.com/docs/payments/webhooks/):
+   * - `Paystack-Signature: t=<unix secs>,v1=<key id>:<hex hmac>[,v1=...]`: HMAC-SHA512 of `${t}.${rawBody}`
+   *   keyed with the webhook signing secret (whsec_..., prefix included). Several v1 entries appear
+   *   while a secret is being rotated; any match is accepted. `t` must be within 5 minutes of now.
+   * - legacy `x-paystack-signature`: HMAC-SHA512 of the raw body keyed with the secret key. Paystack
+   *   stops sending it once the secret key is deleted.
+   * An event is accepted if either signature verifies.
+   */
+  private verifySignature(headers: Headers, rawBody: Uint8Array): boolean {
+    const modern = headers.get("paystack-signature");
+    if (modern && this.opts.webhookSecret) {
+      let t: string | undefined;
+      const sigs: string[] = [];
+      for (const part of modern.split(",")) {
+        const i = part.indexOf("=");
+        if (i < 0) continue;
+        const k = part.slice(0, i).trim();
+        const v = part.slice(i + 1).trim();
+        if (k === "t") t = v;
+        else if (k === "v1") sigs.push(v.slice(v.lastIndexOf(":") + 1));
+      }
+      const nowSecs = Math.floor((this.opts.now?.() ?? Date.now()) / 1000);
+      if (t && /^\d+$/.test(t) && Math.abs(nowSecs - Number(t)) <= 300) {
+        const expected = createHmac("sha512", this.opts.webhookSecret).update(`${t}.`).update(rawBody).digest("hex");
+        if (sigs.some((s) => safeEqual(s.toLowerCase(), expected))) return true;
+      }
+    }
+    const legacy = headers.get("x-paystack-signature");
+    if (legacy) {
+      const expected = createHmac("sha512", this.opts.secretKey).update(rawBody).digest("hex");
+      if (safeEqual(legacy, expected)) return true;
+    }
+    return false;
+  }
+
   parseWebhook(headers: Headers, rawBody: Uint8Array): PaymentEvent | null {
-    const signature = headers.get("x-paystack-signature") ?? "";
-    const expected = createHmac("sha512", this.opts.secretKey).update(rawBody).digest("hex");
-    if (!safeEqual(signature, expected)) throw new WebhookSignatureError();
+    if (!this.verifySignature(headers, rawBody)) throw new WebhookSignatureError();
     const evt = JSON.parse(new TextDecoder().decode(rawBody)) as { event: string; data: TxData & TransferData };
     const d = evt.data ?? ({} as TxData & TransferData);
     const base = { providerRef: d.reference, amountKobo: d.amount, currency: d.currency, providerEvent: evt.event };
