@@ -1,0 +1,55 @@
+{
+  "profile_id": "short_stay_ng",
+  "version": "1.0.0",
+  "currency": "NGN",
+  "lexicon": {
+    "deposit_payer": "Guest",
+    "deposit_holder": "Host",
+    "subject": "Property Unit",
+    "checkin_event": "Check-In",
+    "checkout_event": "Check-Out"
+  },
+  "release_trigger": "checkout_recorded",
+  "time_windows": {
+    "claim_window_hours": 48,
+    "payer_response_window_hours": 48,
+    "mediation_sla_hours": 72,
+    "auto_release_payout_sla_hours": 4
+  },
+  "custody_fee": {
+    "model": "percentage_capped",
+    "rate_bps": 500,
+    "min_kobo": 150000,
+    "max_kobo": 1000000,
+    "borne_by": "deposit_payer"
+  },
+  "feature_flags": {
+    "offline_sync_enabled": true,
+    "allow_multiple_claims": false,
+    "mileage_capture": false,
+    "meter_readings": false,
+    "silence_auto_approves_claim": false
+  },
+  "escalation_rules": {
+    "senior_mediator_amount_kobo": 15000000,
+    "senior_mediator_percent_of_deposit": 75
+  },
+  "evidence_schema": {
+    "checkin_required_slots": ["living_room", "bedrooms", "bathrooms", "kitchen_appliances", "ac_tv_electronics"],
+    "checkout_required_slots": ["living_room", "bedrooms", "bathrooms", "kitchen_appliances", "ac_tv_electronics"],
+    "max_video_seconds": 60,
+    "custom_fields_schema": {
+      "pre_existing_defects": { "type": "array", "items": "string", "required": false },
+      "keycard_count": { "type": "integer", "minimum": 1, "required": true }
+    }
+  },
+  "claim_reason_taxonomy": [
+    { "code": "physical_damage", "label": "Physical Damage to Infrastructure", "requires_quote": true },
+    { "code": "appliance_damage", "label": "Electronics or AC Breakdown", "requires_quote": true },
+    { "code": "missing_items", "label": "Missing Property Inventory", "requires_quote": false },
+    { "code": "excessive_cleaning", "label": "Industrial/Excessive Cleaning Required", "requires_quote": true },
+    { "code": "late_checkout", "label": "Unauthorized Overstay", "requires_quote": false },
+    { "code": "unauthorized_guests_or_pets", "label": "House Rule Capacity Breach", "requires_quote": false },
+    { "code": "smoking_violation", "label": "Indoor Smoking Policy Breach", "requires_quote": false }
+  ]
+}
