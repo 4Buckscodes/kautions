@@ -11,6 +11,7 @@ import { lockEscrow, transition } from "../escrow/state-machine";
 import { Messages } from "../escrow/messages";
 import { requiresSeniorMediator } from "../claims/service";
 import { log } from "../util/log";
+import { reconcilePendingPayments } from "../payments/events";
 
 /** Claim window elapsed with no claim filed: refund the full deposit (REFUNDED_FULL). */
 export async function sweepExpiredClaimWindows(now = new Date()): Promise<number> {
@@ -108,5 +109,6 @@ export async function runAllSweeps(now = new Date()) {
   const refunded = await sweepExpiredClaimWindows(now);
   const escalated = await sweepSilentClaims(now);
   const outbox = await flushOutbox();
-  return { refunded, escalated, outbox };
+  const payments = await reconcilePendingPayments(now);
+  return { refunded, escalated, outbox, payments };
 }

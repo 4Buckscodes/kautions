@@ -3,6 +3,7 @@ import { loadPartyView } from "./party";
 import { PartyShell } from "./shell";
 import { Badge, fmt, fmtDate, StateBadge } from "@/components/ui";
 import { ClaimForm } from "./claim-form";
+import { PayButton } from "./pay-button";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,18 @@ export default async function EscrowHome({ params, searchParams }: { params: Pro
         </dl>
       </section>
 
+      {role === "payer" && escrow.state === "CREATED" && (
+        <section className="card stack">
+          <h2>Secure your caution deposit</h2>
+          <p className="muted">
+            Kautions holds it, not the {lx.deposit_holder}. Anything not claimed after {lx.checkout_event.toLowerCase()} comes straight back to you.
+          </p>
+          {graph.transactions.some((t) => t.txType === "COLLECTION" && t.status === "PENDING" && t.psspTxRef) ? (
+            <div className="alert alert-info">Your payment is being confirmed. This page updates once the bank confirms it.</div>
+          ) : null}
+          <PayButton escrowId={id} token={token} label={`Pay ${fmt(escrow.amount_kobo + escrow.fee_kobo, escrow.currency)}`} />
+        </section>
+      )}
       {role === "holder" && escrow.state === "FUNDED" && (
         <Link className="btn" href={`/e/${id}/inspect${q}&phase=CHECK_IN`}>
           Record {lx.checkin_event}

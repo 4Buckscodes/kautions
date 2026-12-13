@@ -189,6 +189,7 @@ export const transactions = pgTable("transactions", {
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
   failureReason: text("failure_reason"),
+  payoutAttempt: integer("payout_attempt").notNull().default(0),
 });
 export type Transaction = typeof transactions.$inferSelect;
 
