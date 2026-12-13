@@ -18,6 +18,9 @@ import { Messages } from "../escrow/messages";
 import { parse } from "../escrow/service";
 import { partyLink } from "../access";
 
+/** Prefix of failure_reason on a collection whose payment arrived with the wrong amount (needs a human). */
+export const AMOUNT_MISMATCH = "AMOUNT MISMATCH";
+
 /** A reservation left PENDING this long (no answer yet) may be superseded by a new payment attempt. */
 export const SUPERSEDE_AFTER_MS = 2 * 60_000;
 
@@ -59,6 +62,13 @@ async function reserveCollection(actor: Actor, escrowId: string, attemptKey: str
           .values({ escrowId: escrow.id, txType: "COLLECTION", amountKobo: escrow.amountKobo + escrow.feeKobo, recipientId: null, idempotencyKey: key, status: "PENDING" })
           .returning()
       )[0]!;
+    if (!t.psspTxRef) {
+      // Record the provider reference before calling the provider: if its answer is lost (timeout),
+      // the webhook and reconciliation can still find this row.
+      const providerRef = getAdapters().payment.providerReference(key);
+      await claimProviderRef(tx, t.id, providerRef);
+      t.psspTxRef = providerRef;
+    }
     return { escrow, t, email: await payerEmail(tx, escrow) };
   });
 }
@@ -152,7 +162,9 @@ export async function applyChargeOutcome(tx: Tx, escrow: Escrow, t: Transaction,
   // SUCCESS: money is in. Check it is exactly what we asked for before touching the ledger.
   if (r.amountKobo !== undefined && (r.amountKobo !== t.amountKobo || (r.currency ?? escrow.currency) !== escrow.currency)) {
     const reason = `provider reported ${r.amountKobo} ${r.currency}, expected ${t.amountKobo} ${escrow.currency}`;
-    await tx.update(transactions).set({ failureReason: `AMOUNT MISMATCH: ${reason}`, updatedAt: new Date() }).where(eq(transactions.id, t.id));
+    // Already flagged (webhook retry or reconciliation): alert once, not on every replay.
+    if (t.failureReason?.startsWith(AMOUNT_MISMATCH)) return { ...base, kind: "ignored", reason };
+    await tx.update(transactions).set({ failureReason: `${AMOUNT_MISMATCH}: ${reason}`, updatedAt: new Date() }).where(eq(transactions.id, t.id));
     await recordAuditLog(tx, { escrowId: escrow.id, actorId: null, action: "PAYMENT_AMOUNT_MISMATCH", prevState: escrow.state, newState: escrow.state, payload: { transaction_id: t.id, provider_ref: r.providerRef, reason } });
     await Outbox.opsAlert(tx, escrow, "payment.amount_mismatch", `Payment ${r.providerRef} for escrow ${escrow.id}: ${reason}. Not applied; reconcile manually.`, "high");
     return { ...base, kind: "ignored", reason };

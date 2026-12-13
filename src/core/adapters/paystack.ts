@@ -3,6 +3,7 @@
 import { createHmac } from "node:crypto";
 import { safeEqual, sha256Hex } from "../util/crypto";
 import { log } from "../util/log";
+import { PaymentProviderUnavailableError } from "../errors";
 import {
   WebhookSignatureError,
   type IPaymentProvider,
@@ -18,12 +19,7 @@ type TxData = { reference: string; status: string; amount: number; currency: str
 type TransferData = { reference: string; status: string; amount: number; currency: string; transfer_code?: string; failures?: unknown; reason?: string; gateway_response?: string | null };
 
 /** Network / 5xx problem: the outcome is unknown, so callers must retry (references keep it idempotent). */
-export class PaystackUnavailableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "PaystackUnavailableError";
-  }
-}
+export class PaystackUnavailableError extends PaymentProviderUnavailableError {}
 
 // transaction/verify statuses: success, failed, abandoned, reversed (+ in-flight: ongoing, pending, processing, queued)
 function chargeStatus(s: string): PaymentStatus {
@@ -60,6 +56,10 @@ export class PaystackAdapter implements IPaymentProvider {
    */
   static reference(ourReference: string): string {
     return `kt-${sha256Hex(ourReference).slice(0, 40)}`;
+  }
+
+  providerReference(ourReference: string): string {
+    return PaystackAdapter.reference(ourReference);
   }
 
   private async call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<{ http: number; json: PaystackEnvelope<T> }> {
@@ -109,9 +109,12 @@ export class PaystackAdapter implements IPaymentProvider {
 
     // Otherwise the token is the reference of a payment the payer already completed on Paystack
     // (e.g. Paystack Popup on a tenant's site). It must be for exactly this amount and currency.
-    if (!/^[A-Za-z0-9.=-]{1,100}$/.test(input.token)) return { status: "FAILED", providerRef: input.token, failureReason: "invalid payment reference" };
+    // When no Paystack payment is found, report our own reference so the payer's reference is not
+    // tied to this failed attempt and can be claimed again once Paystack has it.
+    const own = PaystackAdapter.reference(input.reference);
+    if (!/^[A-Za-z0-9.=-]{1,100}$/.test(input.token)) return { status: "FAILED", providerRef: own, failureReason: "invalid payment reference" };
     const verified = await this.verify("charge", input.token);
-    if (!verified) return { status: "FAILED", providerRef: input.token, failureReason: "payment reference not found on Paystack" };
+    if (!verified) return { status: "FAILED", providerRef: own, failureReason: "payment reference not found on Paystack" };
     return this.checkAmount(verified, input.amountKobo, input.currency);
   }
 

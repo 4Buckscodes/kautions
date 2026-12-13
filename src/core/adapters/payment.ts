@@ -36,6 +36,12 @@ export class WebhookSignatureError extends Error {
 /** Payment service provider boundary (Paystack / Monnify / Providus in production). */
 export interface IPaymentProvider {
   readonly name: string;
+  /**
+   * The provider reference that a charge, checkout or transfer started with our `reference` will
+   * carry. Recorded before the provider is called, so a webhook can be matched even when the
+   * provider's response to our request is lost.
+   */
+  providerReference(reference: string): string;
   /** Collects funds from the payer with a reusable token or a completed provider payment. Idempotent on `reference`. */
   charge(input: { amountKobo: number; currency: string; token: string; reference: string; payerId: string; payerEmail: string }): Promise<ProviderResult>;
   /** Starts a hosted checkout; the outcome arrives later as a `charge` event. Idempotent on `reference`. */
@@ -61,6 +67,7 @@ export class MockPaymentAdapter implements IPaymentProvider {
   asyncMode = false;
 
   private ref = (reference: string) => `mock_${sha256Hex(reference).slice(0, 40)}`;
+  providerReference = (reference: string) => this.ref(reference);
 
   async charge(input: { amountKobo: number; currency: string; token: string; reference: string }): Promise<ProviderResult> {
     const providerRef = this.ref(input.reference);

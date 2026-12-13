@@ -1,14 +1,14 @@
 // Turning provider outcomes (webhooks, verification lookups) into ledger and state changes.
-import { and, eq, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, notLike, or } from "drizzle-orm";
 import { transactions, type Transaction } from "../db/schema";
 import { getDb, withTx } from "../db/client";
 import { getAdapters } from "../adapters";
 import type { PaymentEvent, ProviderResult } from "../adapters/payment";
-import { ForbiddenError, InvalidStateTransitionError, NotFoundError } from "../errors";
+import { AppError, ForbiddenError, InvalidStateTransitionError, NotFoundError, PaymentProviderUnavailableError } from "../errors";
 import { recordAuditLog } from "../audit/audit";
-import { Outbox, PAYOUT_TYPES, maybeEmitReleased } from "../outbox/outbox";
+import { Outbox, PAYOUT_TYPES, maybeEmitReleased, payoutReference } from "../outbox/outbox";
 import { lockEscrow } from "../escrow/state-machine";
-import { applyChargeOutcome, SUPERSEDE_AFTER_MS } from "./collections";
+import { AMOUNT_MISMATCH, applyChargeOutcome, SUPERSEDE_AFTER_MS } from "./collections";
 import { log } from "../util/log";
 
 const isPayout = (t: Transaction) => (PAYOUT_TYPES as readonly string[]).includes(t.txType);
@@ -27,6 +27,7 @@ export async function applyProviderOutcome(kind: "charge" | "transfer", r: Provi
     const escrow = await lockEscrow(tx, found.escrowId, { kind: "system" });
     const [t] = await tx.select().from(transactions).where(eq(transactions.id, found.id)).for("update");
     if (!t) return { applied: false, detail: "transaction vanished" };
+    if (t.psspTxRef !== r.providerRef) return { applied: false, detail: "stale event: transaction has a newer provider reference" };
 
     if (kind === "charge") {
       if (t.txType !== "COLLECTION") return { applied: false, detail: `charge event for ${t.txType}` };
@@ -89,7 +90,14 @@ export async function reconcilePendingPayments(now = new Date()): Promise<{ chec
   const rows = await db
     .select()
     .from(transactions)
-    .where(and(eq(transactions.status, "PENDING"), isNotNull(transactions.psspTxRef), lt(transactions.updatedAt, stale)))
+    .where(
+      and(
+        eq(transactions.status, "PENDING"),
+        isNotNull(transactions.psspTxRef),
+        lt(transactions.updatedAt, stale),
+        or(isNull(transactions.failureReason), notLike(transactions.failureReason, `${AMOUNT_MISMATCH}%`)),
+      ),
+    )
     .limit(100);
   let settled = 0;
   let expired = 0;
@@ -124,16 +132,54 @@ export async function reconcilePendingPayments(now = new Date()): Promise<{ chec
   return { checked: rows.length, settled, expired: expired + orphaned.length };
 }
 
-/** Operator action: send a FAILED payout again, under a fresh provider reference. */
+/**
+ * Operator action: send a FAILED payout again, under a fresh provider reference. First asks the
+ * provider about the previous attempt: a payout can be marked FAILED locally (outbox gave up during
+ * an outage) although the provider accepted it, and sending it again would pay the recipient twice.
+ */
 export async function redispatchPayout(transactionId: string, operatorId: string | null) {
   if (!/^[0-9a-f-]{36}$/i.test(transactionId)) throw new NotFoundError("Transaction");
+  const [before] = await getDb().select().from(transactions).where(eq(transactions.id, transactionId));
+  if (!before) throw new NotFoundError("Transaction");
+  if (!isPayout(before)) throw new ForbiddenError("Only payouts can be re-dispatched");
+  if (before.status !== "FAILED") throw new InvalidStateTransitionError(`Payout is ${before.status}; only FAILED payouts can be re-dispatched`);
+
+  const payment = getAdapters().payment;
+  const previousRef = before.psspTxRef ?? payment.providerReference(payoutReference(before));
+  let previous: ProviderResult | null;
+  try {
+    previous = await payment.verify("transfer", previousRef);
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    throw new PaymentProviderUnavailableError(`Could not confirm the previous payout attempt with the provider; try again shortly (${(err as Error).message})`);
+  }
+
   return withTx(async (tx) => {
-    const [t0] = await tx.select().from(transactions).where(eq(transactions.id, transactionId));
-    if (!t0) throw new NotFoundError("Transaction");
-    if (!isPayout(t0)) throw new ForbiddenError("Only payouts can be re-dispatched");
-    const escrow = await lockEscrow(tx, t0.escrowId, { kind: "ops" });
+    const escrow = await lockEscrow(tx, before.escrowId, { kind: "ops" });
     const [t] = await tx.select().from(transactions).where(eq(transactions.id, transactionId)).for("update");
-    if (t!.status !== "FAILED") throw new InvalidStateTransitionError(`Payout is ${t!.status}; only FAILED payouts can be re-dispatched`);
+    if (t!.status !== "FAILED" || t!.payoutAttempt !== before.payoutAttempt) {
+      throw new InvalidStateTransitionError(`Payout changed while re-dispatching (now ${t!.status}); reload and try again`);
+    }
+
+    if (previous && previous.status !== "FAILED") {
+      // The provider has the previous attempt after all: track it instead of paying again.
+      const [found] = await tx
+        .update(transactions)
+        .set({ status: previous.status, psspTxRef: previousRef, failureReason: null, updatedAt: new Date() })
+        .where(eq(transactions.id, transactionId))
+        .returning();
+      await recordAuditLog(tx, {
+        escrowId: escrow.id,
+        actorId: operatorId,
+        action: "PAYOUT_FOUND_AT_PROVIDER",
+        prevState: escrow.state,
+        newState: escrow.state,
+        payload: { transaction_id: transactionId, provider_ref: previousRef, provider_status: previous.status, previous_failure: t!.failureReason },
+      });
+      if (previous.status === "SUCCESS") await maybeEmitReleased(tx, escrow.id);
+      return found!;
+    }
+
     const [updated] = await tx
       .update(transactions)
       .set({ status: "PENDING", psspTxRef: null, failureReason: null, payoutAttempt: t!.payoutAttempt + 1, updatedAt: new Date() })
