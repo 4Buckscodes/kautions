@@ -1,7 +1,7 @@
 // Framework-agnostic HTTP API (Web Request -> Response). Mounted by Next.js at /v1/* and called
 // directly by the test-suite.
 import { and, eq } from "drizzle-orm";
-import { escrows, ledgerEntries, transactions } from "../db/schema";
+import { escrows, ledgerEntries, transactions, verticalProfiles } from "../db/schema";
 import { getDb } from "../db/client";
 import { AppError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { ProfileRegistry } from "../profiles/registry";
@@ -55,7 +55,12 @@ async function collectionLedger(escrowId: string) {
 }
 
 // ---------------------------------------------------------------- health / profiles
-route("GET", "/v1/health", "none", async () => ({ status: 200, body: { ok: true } }));
+route("GET", "/v1/health", "none", async () => {
+  // Proves the database is reachable and migrated, without exposing any data.
+  const started = Date.now();
+  const rows = await getDb().select({ id: verticalProfiles.profileId }).from(verticalProfiles).limit(1);
+  return { status: 200, body: { ok: true, database: rows.length ? "ready" : "empty", db_ms: Date.now() - started } };
+});
 
 route("GET", "/v1/profiles/:profileId/:version", "tenant_or_ops", async ({ params }) => ({
   status: 200,
