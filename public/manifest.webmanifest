@@ -1,0 +1,9 @@
+{
+  "name": "Kautions — Protected Caution Deposits",
+  "short_name": "Kautions",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#0b5d3b",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -1,0 +1,270 @@
+// Framework-agnostic HTTP API (Web Request -> Response). Mounted by Next.js at /v1/* and called
+// directly by the test-suite.
+import { and, eq } from "drizzle-orm";
+import { escrows, ledgerEntries, transactions } from "../db/schema";
+import { getDb } from "../db/client";
+import { AppError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import { ProfileRegistry } from "../profiles/registry";
+import { cancelEscrow, createEscrow, fundEscrow, recordInspection } from "../escrow/service";
+import { fileClaim, respondToClaim } from "../claims/service";
+import { adjudicateDispute } from "../disputes/service";
+import { getEscrowGraph, listOpsEscrows, serializeEscrow } from "../escrow/queries";
+import { assertEscrowAccess, type Actor } from "../escrow/state-machine";
+import { evidenceService } from "../evidence/service";
+import { runAllSweeps } from "../timers/sweeps";
+import { flushOutbox } from "../outbox/outbox";
+import { envFlag } from "../util/config";
+import { sha256Hex } from "../util/crypto";
+import { log } from "../util/log";
+import { authenticateApiKey, authenticateParty, type Principal } from "./auth";
+import { abandonIdempotent, beginIdempotent, completeIdempotent, readIdempotencyKey } from "./idempotency";
+
+type Auth = "tenant" | "ops" | "tenant_or_ops" | "party" | "none";
+type Ctx = { req: Request; params: Record<string, string>; principal: Principal | null; body: unknown; form: FormData | null; idemKey: string | null; url: URL };
+type Result = { status: number; body: unknown };
+type Route = { method: "GET" | "POST"; pattern: RegExp; keys: string[]; auth: Auth; handler: (ctx: Ctx) => Promise<Result> };
+
+const routes: Route[] = [];
+function route(method: Route["method"], path: string, auth: Auth, handler: Route["handler"]) {
+  const keys: string[] = [];
+  const pattern = new RegExp("^" + path.replace(/:([a-zA-Z_]+)/g, (_, k: string) => (keys.push(k), "([^/]+)")) + "/?$");
+  routes.push({ method, pattern, keys, auth, handler });
+}
+
+const actorOf = (p: Principal | null): Actor => {
+  if (!p) throw new ForbiddenError("Not authenticated");
+  if (p.kind === "tenant") return { kind: "tenant", tenantId: p.tenantId };
+  if (p.kind === "party") return { kind: "party", escrowId: p.escrowId, userId: p.userId };
+  return { kind: "ops" };
+};
+const tenantActor = (p: Principal | null) => {
+  if (p?.kind !== "tenant") throw new ForbiddenError("Tenant API key required");
+  return { kind: "tenant" as const, tenantId: p.tenantId };
+};
+
+async function collectionLedger(escrowId: string) {
+  return getDb()
+    .select({ account: ledgerEntries.accountCode, direction: ledgerEntries.direction, amount_kobo: ledgerEntries.amountKobo })
+    .from(ledgerEntries)
+    .innerJoin(transactions, eq(transactions.id, ledgerEntries.transactionId))
+    .where(and(eq(transactions.escrowId, escrowId), eq(transactions.txType, "COLLECTION")));
+}
+
+// ---------------------------------------------------------------- health / profiles
+route("GET", "/v1/health", "none", async () => ({ status: 200, body: { ok: true } }));
+
+route("GET", "/v1/profiles/:profileId/:version", "tenant_or_ops", async ({ params }) => ({
+  status: 200,
+  body: await ProfileRegistry.load(params.profileId!, params.version!),
+}));
+
+// ---------------------------------------------------------------- tenant integrator surface
+route("POST", "/v1/escrows", "tenant", async ({ principal, body }) => {
+  const r = await createEscrow(tenantActor(principal), body);
+  return { status: 201, body: { escrow: serializeEscrow(r.escrow), fee: r.fee } };
+});
+
+route("GET", "/v1/escrows/:id", "tenant_or_ops", async ({ principal, params }) => ({
+  status: 200,
+  body: await getEscrowGraph(actorOf(principal), params.id!),
+}));
+
+route("POST", "/v1/escrows/:id/fund", "tenant", async ({ principal, params, body, idemKey }) => {
+  const r = await fundEscrow(actorOf(principal), params.id!, body, idemKey!);
+  return { status: 200, body: { escrow: serializeEscrow(r.escrow), transaction_id: r.transaction_id, ledger: await collectionLedger(r.escrow.id) } };
+});
+
+route("POST", "/v1/escrows/:id/cancel", "tenant", async ({ principal, params }) => ({
+  status: 200,
+  body: { escrow: serializeEscrow(await cancelEscrow(actorOf(principal), params.id!)) },
+}));
+
+async function uploadFromForm(actor: Actor, escrowId: string, form: FormData | null, uploaderFallback?: string) {
+  if (!form) throw new ValidationError("multipart/form-data body required");
+  const file = form.get("file");
+  if (!(file instanceof Blob)) throw new ValidationError("file field is required");
+  const [escrow] = /^[0-9a-f-]{36}$/i.test(escrowId) ? await getDb().select().from(escrows).where(eq(escrows.id, escrowId)) : [];
+  if (!escrow) throw new NotFoundError("Escrow");
+  assertEscrowAccess(actor, escrow);
+  const capturedRaw = form.get("captured_at");
+  const item = await evidenceService.uploadEvidence({
+    escrowId,
+    slotKey: String(form.get("slot_key") ?? ""),
+    fileBuffer: new Uint8Array(await file.arrayBuffer()),
+    clientDeclaredHash: String(form.get("sha256") ?? ""),
+    uploaderId: uploaderFallback ?? String(form.get("uploader_id") ?? ""),
+    capturedAt: capturedRaw ? new Date(String(capturedRaw)) : undefined,
+    contentType: file.type,
+    evidenceId: form.get("evidence_id") ? String(form.get("evidence_id")) : undefined,
+  });
+  return {
+    status: 201,
+    body: { evidence: { id: item.id, escrow_id: item.escrowId, slot_key: item.slotKey, sha256: item.sha256Hash, byte_size: item.byteSize, captured_at: item.capturedAt, media_url: item.mediaUrl } },
+  };
+}
+
+route("POST", "/v1/escrows/:id/evidence", "tenant", async ({ principal, params, form }) => uploadFromForm(actorOf(principal), params.id!, form));
+
+route("POST", "/v1/escrows/:id/check-in", "tenant", async ({ principal, params, body }) => {
+  const r = await recordInspection(actorOf(principal), params.id!, "CHECK_IN", body);
+  return { status: 200, body: { escrow: serializeEscrow(r.escrow), inspection_id: r.inspection.id } };
+});
+
+route("POST", "/v1/escrows/:id/check-out", "tenant", async ({ principal, params, body }) => {
+  const r = await recordInspection(actorOf(principal), params.id!, "CHECK_OUT", body);
+  return { status: 200, body: { escrow: serializeEscrow(r.escrow), inspection_id: r.inspection.id } };
+});
+
+route("POST", "/v1/escrows/:id/claims", "tenant", async ({ principal, params, body }) => {
+  const r = await fileClaim(actorOf(principal), params.id!, body);
+  return { status: 201, body: { claim: r.claim, escrow: serializeEscrow(r.escrow), partial_release: r.partial_release, quote_outstanding: r.quote_outstanding } };
+});
+
+route("POST", "/v1/claims/:id/respond", "tenant", async ({ principal, params, body }) => {
+  const r = await respondToClaim(actorOf(principal), params.id!, body);
+  return { status: 200, body: { claim: r.claim, escrow: serializeEscrow(r.escrow), dispute: r.dispute } };
+});
+
+// ---------------------------------------------------------------- Kautions operator surface
+route("POST", "/v1/disputes/:id/adjudicate", "ops", async ({ params, body }) => {
+  const r = await adjudicateDispute(params.id!, body);
+  return { status: 200, body: { dispute: r.dispute, escrow: serializeEscrow(r.escrow), transaction_ids: r.transaction_ids } };
+});
+
+route("GET", "/v1/ops/escrows", "ops", async ({ url }) => ({
+  status: 200,
+  body: {
+    items: await listOpsEscrows({
+      profileId: url.searchParams.get("profile_id") ?? undefined,
+      state: url.searchParams.get("state") ?? undefined,
+      limit: url.searchParams.has("limit") ? Number(url.searchParams.get("limit")) : undefined,
+    }),
+  },
+}));
+
+route("POST", "/v1/ops/sweeps", "ops", async () => ({ status: 200, body: await runAllSweeps() }));
+
+// ---------------------------------------------------------------- party (PWA) surface: X-Party-Token
+route("GET", "/v1/party/escrows/:id", "party", async ({ principal, params }) => ({
+  status: 200,
+  body: await getEscrowGraph(actorOf(principal), params.id!),
+}));
+
+route("POST", "/v1/party/escrows/:id/evidence", "party", async ({ principal, params, form }) =>
+  uploadFromForm(actorOf(principal), params.id!, form, (principal as { userId: string }).userId),
+);
+
+route("POST", "/v1/party/escrows/:id/check-in", "party", async ({ principal, params, body }) => {
+  const r = await recordInspection(actorOf(principal), params.id!, "CHECK_IN", { ...(body as object), recorded_by: (principal as { userId: string }).userId });
+  return { status: 200, body: { escrow: serializeEscrow(r.escrow), inspection_id: r.inspection.id } };
+});
+
+route("POST", "/v1/party/escrows/:id/check-out", "party", async ({ principal, params, body }) => {
+  const r = await recordInspection(actorOf(principal), params.id!, "CHECK_OUT", { ...(body as object), recorded_by: (principal as { userId: string }).userId });
+  return { status: 200, body: { escrow: serializeEscrow(r.escrow), inspection_id: r.inspection.id } };
+});
+
+route("POST", "/v1/party/escrows/:id/claims", "party", async ({ principal, params, body }) => {
+  const r = await fileClaim(actorOf(principal), params.id!, { ...(body as object), filer_id: (principal as { userId: string }).userId });
+  return { status: 201, body: { claim: r.claim, escrow: serializeEscrow(r.escrow), partial_release: r.partial_release } };
+});
+
+route("POST", "/v1/party/escrows/:id/claims/:claimId/respond", "party", async ({ principal, params, body }) => {
+  const r = await respondToClaim(actorOf(principal), params.claimId!, body);
+  return { status: 200, body: { claim: r.claim, escrow: serializeEscrow(r.escrow), dispute: r.dispute } };
+});
+
+// ---------------------------------------------------------------- dispatcher
+const PASSTHROUGH_KEYS = new Set(["payloadJson", "payload", "configJson", "custom_fields", "attributes", "data", "lexicon", "accounts", "responseBody"]);
+/** Drizzle rows are camelCase; the public API is snake_case. Opaque JSON blobs are left untouched. */
+export function toSnake(v: unknown): unknown {
+  if (v instanceof Date || v === null || typeof v !== "object") return v;
+  if (Array.isArray(v)) return v.map(toSnake);
+  return Object.fromEntries(
+    Object.entries(v as Record<string, unknown>).map(([k, val]) => [
+      k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`),
+      PASSTHROUGH_KEYS.has(k) ? val : toSnake(val),
+    ]),
+  );
+}
+
+const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(toSnake(body)), { status, headers: { "content-type": "application/json", ...headers } });
+
+function errorBody(err: AppError) {
+  return { error: { code: err.code, message: err.message, details: err.details } };
+}
+
+export async function handleApiRequest(req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const method = req.method.toUpperCase();
+  let matched: Route | undefined;
+  let params: Record<string, string> = {};
+  for (const r of routes) {
+    if (r.method !== method) continue;
+    const m = r.pattern.exec(url.pathname);
+    if (m) {
+      matched = r;
+      params = Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1]!)]));
+      break;
+    }
+  }
+  if (!matched) {
+    const pathExists = routes.some((r) => r.pattern.test(url.pathname));
+    return json(pathExists ? 405 : 404, { error: { code: pathExists ? "MethodNotAllowed" : "NotFound", message: `${method} ${url.pathname}` } });
+  }
+
+  let principal: Principal | null = null;
+  let idem: { scope: string; key: string } | null = null;
+  try {
+    if (matched.auth === "party") principal = authenticateParty(req, params.id!);
+    else if (matched.auth !== "none") {
+      principal = await authenticateApiKey(req);
+      if (matched.auth === "tenant" && principal.kind !== "tenant") throw new ForbiddenError("This endpoint requires a tenant API key");
+      if (matched.auth === "ops" && principal.kind !== "ops") throw new ForbiddenError("This endpoint requires the Kautions operator key");
+    }
+
+    let body: unknown = undefined;
+    let form: FormData | null = null;
+    if (method === "POST") {
+      const key = readIdempotencyKey(req);
+      const raw = new Uint8Array(await req.arrayBuffer());
+      const contentType = req.headers.get("content-type") ?? "";
+      if (contentType.startsWith("multipart/form-data")) {
+        form = await new Request(req.url, { method: "POST", headers: { "content-type": contentType }, body: raw }).formData();
+      } else if (raw.byteLength > 0) {
+        try {
+          body = JSON.parse(new TextDecoder().decode(raw));
+        } catch {
+          throw new ValidationError("Request body must be JSON");
+        }
+      }
+      const requestHash = sha256Hex(Buffer.concat([Buffer.from(`${method} ${url.pathname}\n`), Buffer.from(raw)]));
+      const replay = await beginIdempotent(principal?.scope ?? "anon", key, method, url.pathname, requestHash);
+      if (replay) return json(replay.status, replay.body, { "idempotent-replayed": "true" });
+      idem = { scope: principal?.scope ?? "anon", key };
+    }
+
+    const result = await matched.handler({ req, params, principal, body, form, idemKey: idem?.key ?? null, url });
+    const snake = toSnake(result.body);
+    if (idem) {
+      await completeIdempotent(idem.scope, idem.key, { status: result.status, body: snake });
+      if (envFlag("OUTBOX_INLINE_FLUSH", true)) {
+        setImmediate(() => flushOutbox().catch((e) => log.error("outbox.inline_flush_failed", { error: (e as Error).message })));
+      }
+    }
+    return json(result.status, snake);
+  } catch (err) {
+    if (err instanceof AppError && err.status < 500) {
+      if (idem) await completeIdempotent(idem.scope, idem.key, { status: err.status, body: errorBody(err) });
+      return json(err.status, errorBody(err));
+    }
+    if (idem) await abandonIdempotent(idem.scope, idem.key).catch(() => undefined);
+    if (err instanceof AppError) {
+      log.error("api.error", { path: url.pathname, code: err.code, message: err.message, details: err.details });
+      return json(err.status, errorBody(err));
+    }
+    log.error("api.unhandled", { path: url.pathname, error: (err as Error).message, stack: (err as Error).stack });
+    return json(500, { error: { code: "InternalError", message: "Internal server error" } });
+  }
+}

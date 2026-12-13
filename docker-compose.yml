@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kautions
+      POSTGRES_PASSWORD: kautions
+      POSTGRES_DB: kautions
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kautions"]
+      interval: 3s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: kautions
+      MINIO_ROOT_PASSWORD: kautions-secret
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 3s
+      retries: 20
+
+  # Creates the evidence bucket with Object Lock (WORM) enabled + versioning.
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio: { condition: service_healthy }
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 kautions kautions-secret &&
+      (mc ls local/kautions-evidence >/dev/null 2>&1 || mc mb --with-lock local/kautions-evidence) &&
+      mc retention set --default GOVERNANCE 365d local/kautions-evidence &&
+      echo 'bucket ready'
+      "
+
+volumes:
+  pgdata:
+  miniodata:
