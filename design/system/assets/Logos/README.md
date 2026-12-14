@@ -1,10 +1,10 @@
 # Logos
 
-The Kautions identity is built around a geometric **K**: a strong navy stem, two signal-teal arms, and a white interlocking exchange motif with a central diamond and two counterpoints. It represents two parties connected through a neutral process, with the transaction held at the centre.
+The Kautions identity is built around a geometric **K**: forest green is the primary colour, paper provides contrast, and gold carries the accent. The interlocking centre suggests two parties connected through a neutral process, with the transaction held at the centre.
 
-- `kautions-mark.svg` is the square app mark copied from `public/icon.svg`: a navy rounded square with the white-and-teal K.
-- Use the horizontal lockup on the product header. Use the reversed lockup on dark surfaces.
-- Use the standalone mark for avatars, compact app placements and favicon contexts.
-- Primary colours: midnight navy `#071D34`, signal teal `#00B8AE`, and ice white `#F4F8FA`.
-- Caution amber `#F2C14E` remains a semantic status colour, not a logo colour.
-- Do not add a shield, house, lock or checkmark to the symbol. Do not distort the K proportions.
+- `kautions-mark.svg` is the square app mark: forest-green rounded square with the paper-and-gold K.
+- Use the horizontal lockup on the product header. Use the reversed lockup on dark green surfaces.
+- Use the standalone mark for app icons, avatars and compact placements.
+- Primary colours: forest green `#0B5D3B`, gold `#F2C14E`, paper `#F6F4EF`, and deep green-black `#0C1512`.
+- Keep mint `#8FE0BF` for positive states and status feedback, not as a replacement brand colour.
+- Do not add a shield, house, lock or checkmark to the K symbol. Do not distort its proportions.

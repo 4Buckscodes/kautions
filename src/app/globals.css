@@ -129,7 +129,7 @@ table.grid { width: 100%; border-collapse: collapse; background: var(--surface);
 table.grid th { text-align: start; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--surface-sunken); padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--line); }
 table.grid td { padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 table.grid tr:last-child td { border-bottom: 0; }
-table.grid tr.row-link:hover td { background: #F1F6F9; }
+table.grid tr.row-link:hover td { background: #faf8f2; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .two-col { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 1rem; align-items: start; }
 @media (max-width: 1000px) { .two-col { grid-template-columns: 1fr; } }
@@ -169,10 +169,10 @@ table.grid tr.row-link:hover td { background: var(--positive-surface); }
 .app-main.landing-main { max-width: 1120px; width: 100%; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
 .landing-app .app-header { padding: 1.25rem max(1.1rem, calc((100vw - 1120px) / 2)) 2.5rem; }
 .landing-app .app-header .brand { width: 100%; max-width: 1120px; margin: 0 auto; }
-.landing-app .app-header .eyebrow { color: #9BEAE5; }
+.landing-app .app-header .eyebrow { color: #b7e7d0; }
 .landing-app .app-header .landing-hero .sub,
-.landing-app .app-header .trust-line { color: #E6F2F6; }
-.landing-app .app-header .trust-line span { color: #00B8AE; }
+.landing-app .app-header .trust-line { color: #e0eee7; }
+.landing-app .app-header .trust-line span { color: #a8e4c4; }
 .landing-app .landing-visual { border: 1px solid rgba(255,255,255,.12); }
 .landing-hero { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(280px,.9fr); gap: 2rem; align-items: center; padding: 2.5rem 0 3rem; }
 .landing-hero-copy { display: grid; gap: 1.1rem; }
@@ -181,7 +181,7 @@ table.grid tr.row-link:hover td { background: var(--positive-surface); }
 .landing-hero .sub { color: var(--ink-muted); font-size: 1.08rem; max-width: 58ch; line-height: 1.65; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .35rem; }
 .hero-actions .btn { width: auto; min-width: 170px; }
-.hero-primary { background: var(--teal); color: var(--night); }
+.hero-primary { background: var(--gold); color: var(--night); }
 .hero-secondary { background: transparent; border: 1px solid rgba(246, 244, 239, 0.6); color: var(--paper); }
 .hero-secondary:hover:not(:disabled) { background: rgba(246, 244, 239, 0.1); }
 .trust-line { display:flex; flex-wrap:wrap; gap:.65rem 1rem; color:var(--ink-muted); font-size:.8rem; }
@@ -190,7 +190,7 @@ table.grid tr.row-link:hover td { background: var(--positive-surface); }
 .landing-visual-top { display:flex; justify-content:space-between; align-items:center; color:#9db3a8; font-size:.78rem; }
 .landing-visual-amount { font-size:clamp(2.2rem,5vw,3.4rem); font-weight:600; letter-spacing:-.05em; font-variant-numeric:tabular-nums; }
 .landing-visual-split { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
-.landing-visual-split > div { border:1px solid #1E3A50; background:#102A3C; border-radius:12px; padding:.85rem; }
+.landing-visual-split > div { border:1px solid #263a31; background:#1b2a24; border-radius:12px; padding:.85rem; }
 .landing-section { padding: 2.5rem 0; border-top:1px solid var(--line); }
 .landing-section h2 { font-size:clamp(1.6rem,3vw,2.4rem); letter-spacing:-.04em; max-width:20ch; }
 .section-intro { color:var(--ink-muted); max-width:62ch; margin:.5rem 0 1.5rem; }
@@ -225,7 +225,7 @@ table.grid tr.row-link:hover td { background: var(--positive-surface); }
 
 /* ---------- design-system pieces used by the app screens ---------- */
 a { color: var(--action); }
-[data-theme="dark"] a:not(.btn) { color: var(--teal); }
+[data-theme="dark"] a:not(.btn) { color: var(--gold); }
 .app-main > .k-banner, .app-main > .k-split { margin: 0; }
 .headline { font-size: 2rem; line-height: 1.07; letter-spacing: -0.025em; font-weight: 600; margin: 0; }
 .lead { font-size: 1rem; line-height: 1.5; color: var(--ink-muted); margin: 0; }

@@ -28,8 +28,8 @@ Kautions holds caution deposits between two parties who don't know each other, a
 
 - `ground` is the page; `surface` holds cards and panels; `surface-sunken` holds inputs, wells and disabled controls. Separate them with `line` hairlines, not shadows.
 - Text is `ink`, or `ink-muted` for secondary text, on `ground`, `surface` or `surface-sunken`. Both meet 4.5:1 in both themes.
-- `action` fills the one primary button on a screen, with `on-action` text. It is `forest` (midnight navy) on light and `teal` on dark.
-- Identity colours come straight from the geometric K mark: `forest` / midnight navy (#071D34), `teal` / signal teal (#00B8AE), and `paper` / ice white (#F4F8FA). `gold` (#f2c14e) remains reserved for caution and held-fund states, not the logo. `mint` remains a positive-state colour and `night` anchors the evidence stage.
+- `action` fills the one primary button on a screen, with `on-action` text. It is `forest` green on light and `gold` on dark.
+- Identity colours come straight from the Kautions mark: `forest` green (#0b5d3b), `gold` (#f2c14e), and `paper` cream (#f6f4ef). `mint` is used for positive states and `night` anchors the evidence stage.
 - Money has its own fills: `fill-returned` (solid) for money going back, `fill-held` (outlined, on `caution-surface`) for money locked, `fill-awarded` (solid) for money going to the holder. Held and returned differ in shape and lightness, not hue alone.
 - Status: `positive` (done, sealed, returned), `caution` (waiting, held, due soon), `danger` (rejected, breached, irreversible), each with its `-surface`. A status colour always comes with an icon or a word.
 - On the stage use only the stage tokens: `on-stage`, `stage-muted`, `stage-raised`, `stage-line`, `stage-positive`, `stage-caution`, `stage-danger`.
@@ -64,8 +64,8 @@ Kautions holds caution deposits between two parties who don't know each other, a
 ## Iconography and the mark
 
 - Use only the Kautions set in `Icon`: 26 icons on a 24px grid, 1.5 stroke, round caps and joins, drawn in the current text colour. Pair icons with words.
-- `seal` (a shield with a check) is the mark's own shape: reserve it for verified evidence and the verified link. `lock` means money held, `split` a partial release, `scale` mediation.
-- The mark is `assets/Logos/kautions-mark.svg`: a forest square with a paper shield and a gold check. Use the file as given; never redraw, recolour or outline it. Beside it, set "Kautions" in Geist 600.
+- `seal` (a shield with a check) is a functional verification icon. The Kautions brand mark is the geometric K. `lock` means money held, `split` a partial release, `scale` mediation.
+- The mark is `assets/Logos/kautions-mark.svg`: a geometric K using forest green, paper and gold. Use the file as given; never redraw, recolour or outline it. Beside it, set "Kautions" in Geist 600.
 - No emoji anywhere in the product.
 
 ## Components
