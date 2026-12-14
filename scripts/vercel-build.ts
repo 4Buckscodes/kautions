@@ -22,6 +22,20 @@ if (shouldMigrate) {
     await seedDemo();
     console.log("[vercel-build] demo tenant, users and subject seeded");
   }
+  // First-operator bootstrap for deployments without shell access (production builds only).
+  // Idempotent: does nothing once any operator has a password, never overwrites one, never logs the password.
+  const { OPS_BOOTSTRAP_EMAIL: bootEmail, OPS_BOOTSTRAP_PASSWORD: bootPassword } = process.env;
+  if (vercelEnv === "production" && bootEmail && bootPassword) {
+    const { bootstrapAdmin } = await import("../src/core/operators/service");
+    const outcome = await bootstrapAdmin(bootEmail, bootPassword);
+    console.log(
+      outcome === "created"
+        ? `[vercel-build] ops bootstrap: created ADMIN operator ${bootEmail}. Sign in at /ops/login, then REMOVE OPS_BOOTSTRAP_EMAIL / OPS_BOOTSTRAP_PASSWORD from the environment.`
+        : outcome === "skipped_has_operators"
+          ? "[vercel-build] ops bootstrap: an operator already has a password, nothing changed. Remove OPS_BOOTSTRAP_EMAIL / OPS_BOOTSTRAP_PASSWORD."
+          : "[vercel-build] WARNING ops bootstrap skipped: invalid email, weak password (min 12 characters, not common) or the email belongs to a non-operator account.",
+    );
+  }
   await closeDb();
 } else {
   console.log(`[vercel-build] ${vercelEnv} build: skipping migrations (set MIGRATE_ON_PREVIEW=true to enable)`);

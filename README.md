@@ -39,9 +39,51 @@ npm run worker    # production background worker (timers + outbox); dev runs it 
   sweeps run from Vercel Cron (`/api/cron/sweeps`, authenticated with `CRON_SECRET`, daily in
   `vercel.json` so it works on every plan; use `*/5 * * * *` on Pro) and opportunistically on traffic,
   at most once a minute (advisory-locked).
-- `/ops` requires `OPS_BASIC_AUTH_USER` / `OPS_BASIC_AUTH_PASSWORD` in production.
+- `/ops` needs a named operator account (see "Operator accounts" below).
 - Deployments are behind Vercel Authentication by default, so party links and the payment webhook only
   work for logged-in team members until you add a custom domain or a protection exception.
+
+## Operator accounts (`/ops`)
+
+Every mediator signs in at `/ops/login` with their own email and password. The signed-in operator is the
+deciding mediator (no dropdown) and is recorded as `actor_id` in the audit log for adjudications, legal
+hold place/release and payout re-dispatch. The page header shows "Signed in as <name> (<role>)" and a sign-out button.
+
+- **Passwords**: Node `crypto.scrypt` (N=32768, r=8, p=1), random 16-byte salt per password, parameters stored in
+  the hash string, constant-time comparison. Minimum 12 characters; common and name/email-based passwords are
+  rejected. Only OPERATOR, SENIOR_OPERATOR and ADMIN users can hold a password (a database CHECK enforces it);
+  the seeded demo mediators have none and can never sign in.
+- **Session**: HMAC-SHA256 signed cookie (key derived from `APP_SECRET`), HttpOnly, SameSite=Lax, `Secure` in
+  production (`__Host-` prefixed), 12 hours, payload `{uid, role, exp}` plus the password version. The Edge
+  middleware only verifies signature and expiry; every page and server action then reloads the operator from the
+  database and rejects a missing, demoted or locked operator, so revocation is immediate. Changing a password
+  signs out that operator's other sessions. Sign-out clears the cookie (the token is stateless: a copied
+  cookie stays valid until it expires or the password changes).
+- **Login hardening**: one generic error for every failure (no user enumeration), a constant minimum delay
+  (`OPS_LOGIN_DELAY_MS`, default 600 ms), lockout for 15 minutes after 5 consecutive failures, failures
+  logged without passwords. The `next` redirect only accepts same-site paths under `/ops`.
+- **Machine API**: `/v1/ops/*` and `/v1/disputes/*` keep using `KAUTIONS_OPS_API_KEY`. It is a shared service
+  credential with no personal identity, so audit entries made through it still have `actor_id = null`.
+
+### Transition from the shared password and first admin
+
+The old `OPS_BASIC_AUTH_USER` / `OPS_BASIC_AUTH_PASSWORD` login is a fallback **only while no operator has a
+password**, so the live site is never locked out before the first account exists. The Edge middleware cannot
+query the database, so it only decides cheaply: valid session cookie, or (if configured) a valid basic-auth
+header, goes on to the server; the server (`resolveOpsPrincipal`) decides the mode from the database:
+`accounts` (any operator has a password: basic auth is rejected from then on), `legacy` (none yet, basic
+auth configured), `open` (development, nothing configured) or `disabled` (production, nothing: the middleware
+asks `/ops/availability` and answers 503).
+
+First admin without shell access: set `OPS_BOOTSTRAP_EMAIL` and `OPS_BOOTSTRAP_PASSWORD` (Sensitive, Production)
+in Vercel and redeploy. The production build creates one ADMIN only if no operator has a password yet and the
+email is not an existing account; it never overwrites a password and never logs it. Sign in, then **remove both
+variables** (and the old `OPS_BASIC_AUTH_*`). Locally or from a shell:
+
+```
+npx tsx scripts/create-operator.ts --email ada@example.com --name "Ada Obi" --role SENIOR_OPERATOR   # prints a generated password once
+echo "a long passphrase" | npx tsx scripts/create-operator.ts --email ... --name ... --role ADMIN --password-stdin
+```
 
 ## Data retention
 
@@ -127,7 +169,7 @@ endpoints need `KAUTIONS_OPS_API_KEY`.
 | `POST /v1/escrows/:id/{fund,cancel,evidence,check-in,check-out,claims}` | tenant (`evidence` is multipart: `file`, `slot_key`, `sha256`, `uploader_id`, `captured_at`) |
 | `POST /v1/claims/:id/respond` | tenant |
 | `POST /v1/escrows/:id/checkout` | tenant (hosted checkout; also `/v1/party/escrows/:id/checkout` for the payer's link) |
-| `POST /v1/disputes/:id/adjudicate` · `GET /v1/ops/escrows` · `POST /v1/ops/sweeps` · `POST /v1/ops/transactions/:id/redispatch` | operator |
+| `POST /v1/disputes/:id/adjudicate` · `GET /v1/ops/escrows` · `POST /v1/ops/sweeps` · `POST /v1/ops/transactions/:id/redispatch` | operator (shared `KAUTIONS_OPS_API_KEY`, no personal identity) |
 | `POST /v1/webhooks/psp` | payment provider (signature-authenticated) |
 | `GET /v1/profiles/:id/:version` | tenant / operator |
 | `/v1/party/escrows/:id/...` | party link token (`X-Party-Token`), used by the PWA |
