@@ -65,7 +65,7 @@ Kautions holds caution deposits between two parties who don't know each other, a
 
 - Use only the Kautions set in `Icon`: 26 icons on a 24px grid, 1.5 stroke, round caps and joins, drawn in the current text colour. Pair icons with words.
 - `seal` (a shield with a check) is a functional verification icon. The Kautions brand mark is the geometric K. `lock` means money held, `split` a partial release, `scale` mediation.
-- The mark is `assets/Logos/kautions-mark.svg`: a geometric K using forest green, paper and gold. Use the file as given; never redraw, recolour or outline it. Beside it, set "Kautions" in Geist 600.
+- The primary and reversed logo lockups preserve the supplied geometric K and custom KAUTIONS wordmark. On paper, both side circles are forest green; on night/dark surfaces, both side circles are paper white. Gold remains on the diagonal arms, centre diamond and A accent. Use the supplied SVG lockups as given; never recolour, split or redraw them.
 - No emoji anywhere in the product.
 
 ## Components

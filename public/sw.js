@@ -1,7 +1,7 @@
 /* Kautions service worker: offline app shell + Background Sync replay of queued evidence.
  * Queue records live in IndexedDB (idb-keyval's default "keyval-store"/"keyval" store) under keys
  * "kautions:ev:<uuid>" and are written by src/client/evidence-queue.ts. */
-const CACHE = "kautions-shell-v3";
+const CACHE = "kautions-shell-v4";
 const SYNC_TAG = "kautions-evidence-sync";
 const PREFIX = "kautions:ev:";
 
