@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F · Mediator review console</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+button,input,select,textarea{font-family:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #0F3D2E;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 1240px; box-sizing: border-box; background: #F3F4F0; color: #0C1512; font-family: Geist, system-ui, sans-serif; font-size: 14px; display: flex; flex-direction: column">
+
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 10px 20px; background: #0C1512; color: #EAF1ED">
+    <div style="display: flex; align-items: center; gap: 9px; font-weight: 600; letter-spacing: 0.06em; font-size: 13px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E9B44C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="11" r="2.5"></circle><path d="M12 13.5V17"></path></svg>
+      KAUTIONS <span style="font-weight: 400; color: #8FA499; letter-spacing: 0">Resolution</span>
+    </div>
+    <div style="flex: 1 1 260px; max-width: 520px; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-radius: 10px; background: #16221D; border: 1px solid #263A31; color: #8FA499">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8FA499" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+      <span>Search cases, parties or a photo hash</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap">
+      <div style="display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border-radius: 8px; border: 1px solid #263A31; font-family: 'Geist Mono', monospace; font-size: 12px; color: #C7D6CE">short_stay_ng@1.0.0 · NGN</div>
+      <div style="display: flex; align-items: center; gap: 9px"><div style="width: 32px; height: 32px; border-radius: 50%; background: #E9B44C; color: #0C1512; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px">[MD]</div><div style="font-size: 13px; line-height: 1.2">[Mediator name]<div style="font-size: 11px; color: #8FA499">Mediator</div></div></div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; align-items: stretch; flex-grow: 1">
+
+    <div style="flex: 1 1 280px; max-width: 320px; min-width: 260px; box-sizing: border-box; background: #FFFFFF; border-right: 1px solid #E1E5DF; padding: 18px 14px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 6px"><div style="font-weight: 600; font-size: 15px">Review queue</div><div style="font-size: 12px; color: #5B6B64">4 open</div></div>
+      <div style="display: flex; gap: 6px; padding: 0 6px; flex-wrap: wrap">
+        <div style="padding: 5px 10px; border-radius: 999px; background: #0C1512; color: #FFFFFF; font-size: 12px; font-weight: 500">In mediation</div>
+        <div style="padding: 5px 10px; border-radius: 999px; border: 1px solid #E1E5DF; color: #5B6B64; font-size: 12px">Past SLA · 1</div>
+        <div style="padding: 5px 10px; border-radius: 999px; border: 1px solid #E1E5DF; color: #5B6B64; font-size: 12px">Senior</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="border: 1.5px solid #0F3D2E; background: #F1F6F3; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; gap: 8px"><div style="font-weight: 600">[Property name]</div><div style="font-family: 'Geist Mono', monospace; font-weight: 500">₦40,000</div></div>
+          <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #5B6B64"><span>Electronics or AC breakdown</span><span style="color: #1B6B4F; font-weight: 600">61h left</span></div>
+        </div>
+        <div style="border: 1px solid #E1E5DF; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; gap: 8px"><div style="font-weight: 600">[Ikoyi 2-bed]</div><div style="font-family: 'Geist Mono', monospace; font-weight: 500">₦25,000</div></div>
+          <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #5B6B64"><span>Guest did not respond</span><span style="color: #8A6410; font-weight: 600">9h left</span></div>
+        </div>
+        <div style="border: 1px solid #E1E5DF; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; gap: 8px"><div style="font-weight: 600">[VI studio]</div><div style="font-family: 'Geist Mono', monospace; font-weight: 500">₦90,000</div></div>
+          <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #5B6B64"><span>Physical damage</span><span style="color: #B3261E; font-weight: 600">Past SLA</span></div>
+        </div>
+        <div style="border: 1px solid #E1E5DF; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; gap: 8px"><div style="font-weight: 600">[Lekki 3-bed]</div><div style="font-family: 'Geist Mono', monospace; font-weight: 500">₦160,000</div></div>
+          <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #5B6B64"><span>Missing items</span><span style="color: #1B6B4F; font-weight: 600">Senior · 48h</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 22px 24px 28px; display: flex; flex-direction: column; gap: 18px">
+
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px">
+          <div style="font-family: 'Geist Mono', monospace; color: #5B6B64">CASE KT-[0007]</div>
+          <div style="padding: 4px 10px; border-radius: 999px; background: #E3EEE8; color: #1B6B4F; font-weight: 600">In mediation</div>
+          <div style="padding: 4px 10px; border-radius: 999px; background: #FBF1D9; color: #8A6410; font-weight: 600">Guest contested</div>
+          <div style="display: flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1px solid #E1E5DF; background: #FFFFFF; color: #1B6B4F; font-weight: 600"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1B6B4F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg>Audit chain verified · 14</div>
+          <div style="display: flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1px solid #E1E5DF; background: #FFFFFF; color: #1B6B4F; font-weight: 600"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1B6B4F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg>Ledger balanced</div>
+        </div>
+        <h1 style="margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 600">[Property name] · Lekki Phase 1</h1>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px 22px; color: #5B6B64">
+          <span>Host <strong style="color: #0C1512; font-weight: 500">[Host name]</strong></span>
+          <span>Guest <strong style="color: #0C1512; font-weight: 500">[Guest name]</strong></span>
+          <span>Stay <strong style="color: #0C1512; font-weight: 500">[12–15 Dec]</strong></span>
+          <span>Deposit <strong style="color: #0C1512; font-weight: 500; font-family: 'Geist Mono', monospace">₦100,000</strong></span>
+        </div>
+      </div>
+
+      <div style="background: #FFFFFF; border: 1px solid #E1E5DF; border-radius: 16px; overflow: hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px 0">
+          <div style="font-weight: 600; font-size: 15px">Evidence · check-in vs check-out</div>
+          <div style="font-size: 12px; color: #5B6B64">Photos can’t be edited after capture. Hashes re-verified on upload.</div>
+        </div>
+        <div style="display: flex; gap: 6px; padding: 12px 16px; overflow-x: auto">
+          <sc-for list="{{areas}}" as="a" hint-placeholder-count="5">
+            <button type="button" onClick="{{a.pick}}" style="flex-shrink: 0; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid {{a.tabBorder}}; background: {{a.tabBg}}; color: {{a.tabColor}}; font-size: 13px; font-weight: 500; cursor: pointer">{{a.name}}<sc-if value="{{a.isClaim}}" hint-placeholder-val="{{ false }}"><span style="width: 7px; height: 7px; border-radius: 50%; background: #E9B44C"></span></sc-if></button>
+          </sc-for>
+        </div>
+        <div style="background: #0C1512; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+          <sc-if value="{{showDefect}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; gap: 10px; align-items: flex-start; background: #2A2412; border: 1px solid #5B4A18; border-radius: 12px; padding: 12px 14px; color: #F2DCA6; font-size: 13px; line-height: 1.5">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E9B44C" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px"><path d="M12 3l10 18H2z"></path><path d="M12 10v5"></path><circle cx="12" cy="18" r="0.6"></circle></svg>
+              <div><strong style="font-weight: 600">Noted by the host at check-in:</strong> “Minor edge scratch on TV bezel (bottom-left)”. Check this before awarding any TV-related damage.</div>
+            </div>
+          </sc-if>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+            <div style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+              <div style="display: flex; justify-content: space-between; color: #EAF1ED; font-size: 12px; font-weight: 600; letter-spacing: 0.1em"><span>CHECK-IN</span><span style="color: #8FA499; font-weight: 400; letter-spacing: 0">{{ciTime}}</span></div>
+              <div data-picture-slot style="width: 100%; aspect-ratio: 4 / 3; background: #1B2A24; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #8FA499; font-size: 13px">Check-in photo</div>
+              <div style="display: flex; align-items: center; gap: 7px; font-family: 'Geist Mono', monospace; font-size: 12px; color: #8FE0BF; overflow: hidden"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8FE0BF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="M5 12l5 5L19 7"></path></svg><span style="white-space: nowrap; text-overflow: ellipsis; overflow: hidden">sha256 {{ciHash}}…</span></div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+              <div style="display: flex; justify-content: space-between; color: #EAF1ED; font-size: 12px; font-weight: 600; letter-spacing: 0.1em"><span>CHECK-OUT</span><span style="color: #8FA499; font-weight: 400; letter-spacing: 0">{{coTime}}</span></div>
+              <div data-picture-slot style="width: 100%; aspect-ratio: 4 / 3; background: #1B2A24; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #8FA499; font-size: 13px">Check-out photo</div>
+              <div style="display: flex; align-items: center; gap: 7px; font-family: 'Geist Mono', monospace; font-size: 12px; color: #8FE0BF; overflow: hidden"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8FE0BF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="M5 12l5 5L19 7"></path></svg><span style="white-space: nowrap; text-overflow: ellipsis; overflow: hidden">sha256 {{coHash}}…</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px">
+        <div style="background: #FFFFFF; border: 1px solid #E1E5DF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: center"><div style="font-weight: 600; font-size: 15px">Host’s claim</div><div style="font-family: 'Geist Mono', monospace; font-weight: 600">₦40,000</div></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="padding: 4px 10px; border-radius: 999px; background: #F3F4F0; font-size: 12px; font-weight: 500">Electronics or AC breakdown</span><span style="padding: 4px 10px; border-radius: 999px; background: #FBF1D9; color: #8A6410; font-size: 12px; font-weight: 600">Quote not provided</span></div>
+          <div style="font-size: 14px; line-height: 1.55; color: #26332D">“[The host’s description of what happened and what it cost.]”</div>
+          <div style="font-size: 12px; color: #5B6B64">Filed [14 Dec, 09:12]</div>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #E1E5DF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: center"><div style="font-weight: 600; font-size: 15px">Guest’s response</div><span style="padding: 4px 10px; border-radius: 999px; background: #FBF1D9; color: #8A6410; font-size: 12px; font-weight: 600">Contested</span></div>
+          <div style="font-size: 14px; line-height: 1.55; color: #26332D">“[The guest’s account, in their own words.]”</div>
+          <div style="font-size: 12px; color: #5B6B64">Responded [14 Dec, 16:40] · 2 photos attached</div>
+        </div>
+      </div>
+
+      <div style="background: #FFFFFF; border: 1px solid #E1E5DF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+        <div style="font-weight: 600; font-size: 15px">Case timeline</div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px">
+          <div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 3px; border-radius: 2px; background: #1B6B4F"></div><div style="font-weight: 500">Funded</div><div style="font-size: 12px; color: #5B6B64">[10 Dec]</div></div>
+          <div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 3px; border-radius: 2px; background: #1B6B4F"></div><div style="font-weight: 500">Check-in sealed</div><div style="font-size: 12px; color: #5B6B64">[12 Dec]</div></div>
+          <div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 3px; border-radius: 2px; background: #1B6B4F"></div><div style="font-weight: 500">Check-out sealed</div><div style="font-size: 12px; color: #5B6B64">[15 Dec]</div></div>
+          <div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 3px; border-radius: 2px; background: #1B6B4F"></div><div style="font-weight: 500">Claim filed</div><div style="font-size: 12px; color: #5B6B64">₦60,000 refunded</div></div>
+          <div style="display: flex; flex-direction: column; gap: 4px"><div style="height: 3px; border-radius: 2px; background: #E9B44C"></div><div style="font-weight: 500">In mediation</div><div style="font-size: 12px; color: #8A6410; font-weight: 600">You are here</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex: 1 1 360px; max-width: 420px; min-width: 300px; box-sizing: border-box; background: #FFFFFF; border-left: 1px solid #E1E5DF; padding: 22px 20px; display: flex; flex-direction: column; gap: 18px">
+
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><div style="font-weight: 600; font-size: 15px">Decision due</div><div style="font-family: 'Geist Mono', monospace; font-weight: 600; color: #1B6B4F">61h 48m</div></div>
+        <div style="height: 6px; border-radius: 3px; background: #E1E5DF"><div style="width: 14%; height: 6px; border-radius: 3px; background: #1B6B4F"></div></div>
+        <div style="font-size: 12px; color: #5B6B64">72-hour SLA · standard mediator · amount is under the senior threshold</div>
+      </div>
+
+      <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 18px">
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <div style="font-weight: 600; font-size: 15px">Outcome <span style="font-weight: 400; color: #5B6B64">· ₦40,000 held</span></div>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+              <button type="button" onClick="{{uphold}}" style="height: 44px; border-radius: 10px; border: 1px solid #D3D9D2; background: #FFFFFF; font-weight: 500; font-size: 13px; cursor: pointer; color: #0C1512">Uphold</button>
+              <button type="button" onClick="{{half}}" style="height: 44px; border-radius: 10px; border: 1px solid #D3D9D2; background: #FFFFFF; font-weight: 500; font-size: 13px; cursor: pointer; color: #0C1512">Split 50/50</button>
+              <button type="button" onClick="{{dismiss}}" style="height: 44px; border-radius: 10px; border: 1px solid #D3D9D2; background: #FFFFFF; font-weight: 500; font-size: 13px; cursor: pointer; color: #0C1512">Dismiss</button>
+            </div>
+            <label for="award" style="font-size: 12px; color: #5B6B64">Award to host</label>
+            <input id="award" type="range" min="0" max="40000" step="1000" value="{{award}}" onChange="{{onAward}}" style="width: 100%; height: 40px; margin: 0; accent-color: #0F3D2E">
+            <div style="display: flex; height: 40px; gap: 3px">
+              <div style="flex: {{hostFlex}} 1 0; min-width: 0; background: #0F3D2E; border-radius: 8px 3px 3px 8px"></div>
+              <div style="flex: {{guestFlex}} 1 0; min-width: 0; background: #8FE0BF; border-radius: 3px 8px 8px 3px"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; gap: 10px">
+              <div><div style="font-family: 'Geist Mono', monospace; font-weight: 600; font-size: 18px">₦{{awardText}}</div><div style="font-size: 12px; color: #5B6B64">to [Host name]</div></div>
+              <div style="text-align: right"><div style="font-family: 'Geist Mono', monospace; font-weight: 600; font-size: 18px">₦{{refundText}}</div><div style="font-size: 12px; color: #5B6B64">refund to [Guest name]</div></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 10px; background: #F3F4F0; font-size: 12px"><span style="color: #5B6B64">Decision code</span><span style="font-family: 'Geist Mono', monospace; font-weight: 500">{{decision}}</span></div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <label for="why" style="font-weight: 600; font-size: 15px">Rationale <span style="font-weight: 400; color: #5B6B64">· both parties will read this</span></label>
+            <textarea id="why" rows="4" value="{{rationale}}" onChange="{{onWhy}}" placeholder="What the photos show, and why this split is fair." style="width: 100%; box-sizing: border-box; border: 1px solid #D3D9D2; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; resize: none; color: #0C1512; background: #FFFFFF"></textarea>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <label for="med" style="font-weight: 600; font-size: 15px">Deciding mediator</label>
+            <select id="med" style="height: 44px; border: 1px solid #D3D9D2; border-radius: 10px; padding: 0 12px; font-size: 14px; background: #FFFFFF; color: #0C1512"><option>[Mediator name] · Mediator</option><option>[Senior name] · Senior mediator</option></select>
+          </div>
+
+          <div style="border: 1px solid #E1E5DF; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+            <div style="font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: #5B6B64">WILL POST TO LEDGER</div>
+            <div style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-family: 'Geist Mono', monospace">PAYOUT_HOLDER</span><span style="font-family: 'Geist Mono', monospace">₦{{awardText}}</span></div>
+            <div style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-family: 'Geist Mono', monospace">PAYOUT_PAYER</span><span style="font-family: 'Geist Mono', monospace">₦{{refundText}}</span></div>
+            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #1B6B4F; font-weight: 600"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1B6B4F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"></path></svg>Debits equal credits</div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <button type="button" onClick="{{confirm}}" style="height: 54px; border-radius: 12px; border: 0; background: {{cBg}}; color: {{cColor}}; font-weight: 600; font-size: 15px; cursor: {{cCursor}}">{{cLabel}}</button>
+            <div style="font-size: 12px; color: #5B6B64; line-height: 1.45; text-align: center">Payouts release once confirmed. This decision is final and written to the audit chain.</div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{settled}}" hint-placeholder-val="{{ false }}">
+        <div style="border: 1.5px solid #1B6B4F; background: #F1F6F3; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: center; gap: 9px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1B6B4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12l3 3 5-6"></path></svg><div style="font-size: 20px; font-weight: 600; letter-spacing: -0.01em">Case settled</div></div>
+          <div style="font-size: 14px; line-height: 1.5; color: #26332D">₦{{awardText}} is going to [Host name] and ₦{{refundText}} back to [Guest name]. Both have been sent your rationale.</div>
+          <div style="font-size: 12px; font-family: 'Geist Mono', monospace; color: #5B6B64">{{decision}} · held balance ₦0</div>
+          <button type="button" onClick="{{reopen}}" style="height: 44px; border: 1px solid #D3D9D2; border-radius: 10px; background: #FFFFFF; font-weight: 500; font-size: 14px; cursor: pointer; color: #0C1512">Reset demo</button>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { area: 4, award: 20000, touched: false, rationale: '', settled: false };
+    this.names = ['Living room', 'Bedrooms', 'Bathrooms', 'Kitchen appliances', 'AC, TV & electronics'];
+    this.ciHash = ['9f3a1c0b7e44d2a8c21e', '41be90d3a7f6118e07d8', 'c7d2e5b1049a3f6c5a90', '2e88b7a4d0c1e93fb1f4', 'a05c6d12f8e7b34977e3'];
+    this.coHash = ['d814f0a29b3c5e7701ac', '6b27c9e4150d8fa3e2c6', '03fe5a7c8d1b94260b7d', 'e1a9340c7bd25f68d903', '7c40b5e2a91d6f38c4a1'];
+    this.ciTime = ['[12 Dec, 14:02]', '[12 Dec, 14:04]', '[12 Dec, 14:06]', '[12 Dec, 14:08]', '[12 Dec, 14:10]'];
+    this.coTime = ['[15 Dec, 11:31]', '[15 Dec, 11:33]', '[15 Dec, 11:35]', '[15 Dec, 11:37]', '[15 Dec, 11:40]'];
+  }
+  fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  renderVals() {
+    const s = this.state, held = 40000;
+    const award = s.award, refund = held - award;
+    const areas = this.names.map((name, i) => ({
+      name, isClaim: i === 4,
+      tabBg: s.area === i ? '#0C1512' : '#FFFFFF', tabColor: s.area === i ? '#FFFFFF' : '#0C1512', tabBorder: s.area === i ? '#0C1512' : '#D3D9D2',
+      pick: () => this.setState({ area: i })
+    }));
+    const hasWhy = s.rationale.trim().length >= 10;
+    const ready = s.touched && hasWhy;
+    const decision = !s.touched ? 'NOT SET' : award === held ? 'UPHELD_CLAIMANT' : award === 0 ? 'DISMISSED_CLAIMANT' : 'SPLIT_CUSTOM';
+    return {
+      areas, showDefect: s.area === 4,
+      ciHash: this.ciHash[s.area], coHash: this.coHash[s.area], ciTime: this.ciTime[s.area], coTime: this.coTime[s.area],
+      open: !s.settled, settled: s.settled,
+      award, awardText: this.fmt(award), refundText: this.fmt(refund), hostFlex: award, guestFlex: refund, decision,
+      uphold: () => this.setState({ award: held, touched: true }),
+      half: () => this.setState({ award: held / 2, touched: true }),
+      dismiss: () => this.setState({ award: 0, touched: true }),
+      onAward: (e) => this.setState({ award: Number(e.target.value), touched: true }),
+      rationale: s.rationale, onWhy: (e) => this.setState({ rationale: e.target.value }),
+      cLabel: !s.touched ? 'Choose an outcome first' : !hasWhy ? 'Add a rationale (10+ characters)' : 'Confirm and release payouts',
+      cBg: ready ? '#0F3D2E' : '#E1E5DF', cColor: ready ? '#FFFFFF' : '#5B6B64', cCursor: ready ? 'pointer' : 'not-allowed',
+      confirm: () => { if (ready) this.setState({ settled: true }); },
+      reopen: () => this.setState({ settled: false, touched: false, rationale: '', award: 20000 })
+    };
+  }
+}
+</script>
+</body>
+</html>

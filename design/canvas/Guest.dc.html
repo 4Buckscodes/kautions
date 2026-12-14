@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D · Guest first screen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kautions/tokens.css">
+<link rel="stylesheet" href="ds/kautions/components/bundle.css">
+<script src="ds/kautions/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div data-theme="dark" style="width: 390px; min-height: 2000px; box-sizing: border-box; background: var(--ground); color: var(--ink); font-family: var(--font-sans); display: flex; flex-direction: column; padding-bottom: var(--space-8)">
+
+  <div style="position: relative; width: 390px; height: 248px">
+    <div data-picture-slot style="position: absolute; inset: 0; background: var(--surface); display: flex; align-items: center; justify-content: center; color: var(--ink-muted); font-size: 13px">Property photo</div>
+    <div style="position: absolute; top: 16px; left: 16px; right: 16px">
+      <x-import component-from-global-scope="Kautions.AppBar" variant="overlay"><x-import component-from-global-scope="Kautions.Badge" tone="positive" icon="seal">Verified link</x-import></x-import>
+    </div>
+  </div>
+
+  <div style="margin: -36px var(--space-4) 0; position: relative; display: flex; gap: var(--space-4); align-items: center; padding: var(--space-4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-raised)">
+    <div data-picture-slot style="width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; background: var(--surface-sunken); display: flex; align-items: center; justify-content: center; color: var(--ink-muted); font-size: 11px">Host</div>
+    <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+      <div class="caption" style="color: var(--ink-muted)">[Host name] is hosting you at</div>
+      <div class="title">[Property name], Lekki</div>
+    </div>
+  </div>
+
+  <div style="padding: var(--space-6) var(--space-5) 0; display: flex; flex-direction: column; gap: var(--space-6)">
+
+    <div style="display: flex; flex-direction: column; gap: var(--space-3)">
+      <h1 class="display-md" style="margin: 0">Hi [Guest name], your ₦100,000 comes back to you.</h1>
+      <p class="body-lg" style="margin: 0; color: var(--ink-muted)">Kautions holds it for the stay, not [Host name]. If the place is left as you found it, it’s yours again 48 hours after you leave.</p>
+    </div>
+
+    <x-import component-from-global-scope="Kautions.Banner" tone="neutral" title="Same code as in your SMS?" aside="K7·42Q">Then this page is genuine.</x-import>
+
+    <x-import component-from-global-scope="Kautions.Card" padding="md">
+      <div style="display: flex; flex-direction: column; gap: var(--space-4)">
+        <div style="display: flex; flex-direction: column; gap: var(--space-1)">
+          <div class="caption" style="color: var(--ink-muted)">You pay today</div>
+          <x-import component-from-global-scope="Kautions.Money" amount="{{total}}" size="xl"></x-import>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><span class="body-sm" style="color: var(--ink-muted)">Caution deposit · refundable</span><x-import component-from-global-scope="Kautions.Money" amount="{{deposit}}"></x-import></div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><span class="body-sm" style="color: var(--ink-muted)">Kautions fee (5%)</span><x-import component-from-global-scope="Kautions.Money" amount="{{fee}}" tone="muted"></x-import></div>
+        </div>
+        <x-import component-from-global-scope="Kautions.Banner" tone="caution" icon="lock" title="₦100,000 locked with Kautions">Held at [Licensed partner bank]. The host can’t touch it.</x-import>
+      </div>
+    </x-import>
+
+    <div style="display: flex; flex-direction: column; gap: var(--space-4)">
+      <h2 class="title" style="margin: 0">How it comes back to you</h2>
+      <x-import component-from-global-scope="Kautions.Timeline" orientation="vertical" steps="{{steps}}"></x-import>
+    </div>
+
+    <x-import component-from-global-scope="Kautions.Card" title="And if something breaks?" padding="md">
+      <div style="display: flex; flex-direction: column; gap: var(--space-4)">
+        <p class="body-sm" style="margin: 0; color: var(--ink-muted)">Drag to see it. Only the amount claimed stays locked. The rest comes back to you the same minute.</p>
+        <x-import component-from-global-scope="Kautions.SplitBar" left-amount="{{back}}" right-amount="{{claim}}" left-label="back to you now" right-label="held until decided" size="md"></x-import>
+        <x-import component-from-global-scope="Kautions.Slider" label="If the host claimed" min="{{minClaim}}" max="{{deposit}}" step="{{stepClaim}}" value="{{claim}}" currency="NGN" on-change="{{onSlide}}"></x-import>
+      </div>
+    </x-import>
+
+    <div style="display: flex; flex-direction: column; gap: var(--space-4)">
+      <div style="display: flex; gap: var(--space-3); color: var(--caution)"><x-import component-from-global-scope="Kautions.Icon" name="message" size="22"></x-import><div style="color: var(--ink)"><div class="title" style="font-size: 15px">Silence never counts as yes</div><div class="body-sm" style="color: var(--ink-muted)">If you don’t reply to a claim, it goes to a mediator. The host doesn’t win by default.</div></div></div>
+      <div style="display: flex; gap: var(--space-3); color: var(--caution)"><x-import component-from-global-scope="Kautions.Icon" name="scale" size="22"></x-import><div style="color: var(--ink)"><div class="title" style="font-size: 15px">A neutral person decides</div><div class="body-sm" style="color: var(--ink-muted)">A Kautions mediator rules within 72 hours, using the photos.</div></div></div>
+      <div style="display: flex; gap: var(--space-3); color: var(--caution)"><x-import component-from-global-scope="Kautions.Icon" name="seal" size="22"></x-import><div style="color: var(--ink)"><div class="title" style="font-size: 15px">Photos can’t be swapped</div><div class="body-sm" style="color: var(--ink-muted)">Each photo is sealed with a digital fingerprint the moment it’s taken.</div></div></div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+      <x-import component-from-global-scope="Kautions.Button" variant="primary" size="lg" full="{{yes}}" icon="lock">Lock ₦105,000 with Kautions</x-import>
+      <div class="caption" style="text-align: center; color: var(--ink-muted)">Card, bank transfer or USSD · via [Payment partner]</div>
+      <x-import component-from-global-scope="Kautions.Button" variant="quiet" full="{{yes}}" icon="message">Talk to Kautions before paying</x-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { claim: 4000000 }; }
+  renderVals() {
+    const deposit = 10000000, claim = this.state.claim;
+    return {
+      yes: true, deposit, fee: 500000, total: 10500000,
+      claim, back: deposit - claim, minClaim: 500000, stepClaim: 500000,
+      onSlide: (n) => this.setState({ claim: n }),
+      steps: [
+        { label: 'Today · You pay', detail: 'Your deposit is locked. Not with the host.', state: 'current' },
+        { label: '[Fri 12 Dec] · Check-in', detail: 'The host photographs 5 areas. Each photo is sealed.', state: 'upcoming' },
+        { label: '[Mon 15 Dec] · Check-out', detail: 'Same 5 areas again, so any change is plain to see.', state: 'upcoming' },
+        { label: '[Wed 17 Dec] · Money back', detail: 'No claim? ₦100,000 returns to you automatically.', state: 'upcoming' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

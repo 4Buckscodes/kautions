@@ -1,0 +1,32 @@
+<!-- @dsCard group="Actions" height=200 subtitle="Primary, secondary, quiet, danger; md and lg" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+body { margin: 0; padding: 24px; background: var(--ground); color: var(--ink); font-family: var(--font-sans); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 16px; }
+.cap { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var K = window.Kautions, h = React.createElement;
+var view = h('div', { className: 'col', style: { maxWidth: 420 } },
+  h('div', { className: 'row' },
+    h(K.Button, { variant: 'primary', icon: 'lock' }, 'Lock \u20a6105,000'),
+    h(K.Button, { variant: 'secondary' }, 'Accept claim'),
+    h(K.Button, { variant: 'quiet', iconAfter: 'arrow-right' }, 'See all 5 areas'),
+    h(K.Button, { variant: 'secondary', icon: 'plus', 'aria-label': 'One more keycard' })),
+  h('div', { className: 'row' },
+    h(K.Button, { variant: 'danger', icon: 'close' }, 'Cancel escrow'),
+    h(K.Button, { disabled: true }, 'Photograph all 5 areas first')),
+  h(K.Button, { size: 'lg', full: true }, 'Contest this claim'));
+ReactDOM.createRoot(document.getElementById('root')).render(view);
+</script>
+</body>
+</html>

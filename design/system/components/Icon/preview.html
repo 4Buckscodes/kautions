@@ -1,0 +1,27 @@
+<!-- @dsCard group="Foundations" height=220 subtitle="24 icons on one 24px grid, 1.5 stroke" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+body { margin: 0; padding: 24px; background: var(--ground); color: var(--ink); font-family: var(--font-sans); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 16px; }
+.cap { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var K = window.Kautions, h = React.createElement;
+var view = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))', gap: 12 } },
+  K.Icon.names.map(function (n) {
+    return h('div', { key: n, style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '12px 4px', borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--line)' } },
+      h(K.Icon, { name: n, size: 24 }), h('span', { className: 'cap', style: { fontFamily: 'var(--font-mono)' } }, n));
+  }));
+ReactDOM.createRoot(document.getElementById('root')).render(view);
+</script>
+</body>
+</html>

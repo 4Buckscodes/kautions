@@ -1,0 +1,29 @@
+<!-- @dsCard group="Layout" height=290 subtitle="Queues, ledgers and audit trails" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+body { margin: 0; padding: 24px; background: var(--ground); color: var(--ink); font-family: var(--font-sans); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 16px; }
+.cap { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var K = window.Kautions, h = React.createElement;
+var view = h(K.DataTable, { caption: 'Ledger postings', selected: 2, columns: [
+  { key: 'tx', label: 'Transaction', mono: true }, { key: 'account', label: 'Account', mono: true },
+  { key: 'status', label: 'Status', type: 'badge' }, { key: 'amount', label: 'Amount', type: 'money' }],
+  rows: [
+    { tx: 'COLLECTION', account: 'PSP_CLEARING', status: { tone: 'positive', label: 'Settled' }, amount: 10500000 },
+    { tx: 'PARTIAL_RELEASE', account: 'PAYER_REFUND', status: { tone: 'positive', label: 'Settled' }, amount: 6000000 },
+    { tx: 'PAYOUT_HOLDER', account: 'HOLDER_PAYABLE', status: { tone: 'caution', label: 'Pending' }, amount: 2000000 }] });
+ReactDOM.createRoot(document.getElementById('root')).render(view);
+</script>
+</body>
+</html>

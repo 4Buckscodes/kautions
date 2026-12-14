@@ -1,0 +1,26 @@
+<!-- @dsCard group="Layout" height=230 subtitle="Phone, over a photo, and the console bar" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+body { margin: 0; padding: 24px; background: var(--ground); color: var(--ink); font-family: var(--font-sans); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 16px; }
+.cap { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var K = window.Kautions, h = React.createElement;
+var view = h('div', { className: 'col' },
+  h(K.AppBar, { variant: 'phone' }, h(K.Badge, { tone: 'positive', icon: 'seal' }, 'Verified link')),
+  h('div', { style: { padding: 16, borderRadius: 14, background: 'var(--fill-returned)' } }, h(K.AppBar, { variant: 'overlay' }, h(K.Badge, { tone: 'positive', icon: 'seal' }, 'Verified link'))),
+  h(K.AppBar, { variant: 'console', product: 'Resolution' }, h('span', { className: 'cap', style: { color: 'var(--stage-muted)', fontFamily: 'var(--font-mono)' } }, 'short_stay_ng@1.0.0 \u00b7 NGN')));
+ReactDOM.createRoot(document.getElementById('root')).render(view);
+</script>
+</body>
+</html>

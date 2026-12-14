@@ -1,0 +1,28 @@
+<!-- @dsCard group="Evidence" height=470 subtitle="Check-in against check-out, on the dark stage" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+body { margin: 0; padding: 24px; background: var(--ground); color: var(--ink); font-family: var(--font-sans); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 16px; }
+.cap { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var K = window.Kautions, h = React.createElement;
+var view = h('div', { style: { maxWidth: 720 } }, h(K.EvidenceCompare, {
+  area: 'AC, TV & electronics',
+  note: 'Minor edge scratch on TV bezel (bottom-left).',
+  before: { time: '12 Dec, 14:10', hash: 'a05c6d12f8e7b34977e3a05c6d12f8e7b34977e3a05c6d12f8e7b34977e3', placeholder: 'Check-in photo' },
+  after: { time: '15 Dec, 11:40', hash: '7c40b5e2a91d6f38c4a17c40b5e2a91d6f38c4a17c40b5e2a91d6f38c4a1', placeholder: 'Check-out photo' }
+}));
+ReactDOM.createRoot(document.getElementById('root')).render(view);
+</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>E · Host check-in recorder</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kautions/tokens.css">
+<link rel="stylesheet" href="ds/kautions/components/bundle.css">
+<script src="ds/kautions/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div data-theme="dark" style="width: 390px; min-height: 1840px; box-sizing: border-box; background: var(--ground); color: var(--ink); font-family: var(--font-sans); padding: var(--space-4) var(--space-5) var(--space-8); display: flex; flex-direction: column; gap: var(--space-5)">
+
+  <x-import component-from-global-scope="Kautions.AppBar" variant="phone"><x-import component-from-global-scope="Kautions.Badge" tone="{{netTone}}" icon="{{netIcon}}">{{netLabel}}</x-import></x-import>
+
+  <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+    <div class="overline" style="text-transform: uppercase; color: var(--caution)">Check-in · [Property name], Lekki</div>
+    <h1 class="display-md" style="margin: 0">Photograph each area, once.</h1>
+    <p class="body" style="margin: 0; color: var(--ink-muted)">Each file is fingerprinted on this phone the second you take it, so nobody can swap it later. This is what protects you if a claim is ever needed.</p>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+    <div style="display: flex; justify-content: space-between; align-items: baseline"><span class="label">{{doneCount}} of 5 areas sealed</span><span class="caption" style="color: var(--ink-muted)">Photo or video, up to 60 s</span></div>
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-1)">
+      <sc-for list="{{areas}}" as="a" hint-placeholder-count="5"><div style="height: 6px; border-radius: 3px; background: {{a.segColor}}"></div></sc-for>
+    </div>
+  </div>
+
+  <sc-if value="{{offline}}" hint-placeholder-val="{{ false }}">
+    <x-import component-from-global-scope="Kautions.Banner" tone="offline" title="No signal? Keep going.">Photos are fingerprinted and saved on this phone. They upload by themselves when you’re back online.</x-import>
+  </sc-if>
+
+  <div style="display: flex; flex-direction: column; gap: var(--space-3)">
+    <sc-for list="{{areas}}" as="a" hint-placeholder-count="5">
+      <x-import component-from-global-scope="Kautions.Card" tone="{{a.cardTone}}" padding="md">
+        <div style="display: flex; flex-direction: column; gap: var(--space-3)">
+          <div style="display: flex; gap: var(--space-4); align-items: center">
+            <div style="width: 56px; height: 56px; flex-shrink: 0; border-radius: var(--radius-md); background: var(--surface-sunken); display: flex; align-items: center; justify-content: center; color: {{a.iconColor}}"><x-import component-from-global-scope="Kautions.Icon" name="{{a.thumbIcon}}" size="26"></x-import></div>
+            <div style="display: flex; flex-direction: column; gap: var(--space-1); min-width: 0">
+              <div class="title" style="font-size: 16px">{{a.name}}</div>
+              <sc-if value="{{a.showHint}}" hint-placeholder-val="{{ true }}"><div class="body-sm" style="color: var(--ink-muted)">{{a.hint}}</div></sc-if>
+              <sc-if value="{{a.showSeal}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Kautions.Seal" state="{{a.sealState}}" hash="{{a.hash}}" label="{{a.sealLabel}}"></x-import></sc-if>
+            </div>
+          </div>
+          <sc-if value="{{a.showTake}}" hint-placeholder-val="{{ true }}">
+            <x-import component-from-global-scope="Kautions.Button" variant="{{a.btnVariant}}" full="{{yes}}" icon="{{a.btnIcon}}" on-click="{{a.take}}">{{a.btnLabel}}</x-import>
+          </sc-if>
+        </div>
+      </x-import>
+    </sc-for>
+  </div>
+
+  <x-import component-from-global-scope="Kautions.Card" tone="sunken" title="Two quick details" padding="md">
+    <div style="display: flex; flex-direction: column; gap: var(--space-5)">
+      <x-import component-from-global-scope="Kautions.Stepper" label="Keycards handed over" hint="Required" min="{{one}}" max="{{twenty}}" value="{{keycards}}"></x-import>
+      <x-import component-from-global-scope="Kautions.Field" label="Anything already worn or damaged?" optional="{{yes}}" multiline="{{yes}}" rows="{{three}}" placeholder="One per line, e.g. Scratch on TV bezel, bottom-left" hint="Recorded now, so it can’t be blamed on the guest later."></x-import>
+    </div>
+  </x-import>
+
+  <sc-if value="{{notSubmitted}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+      <x-import component-from-global-scope="Kautions.Button" variant="primary" size="lg" full="{{yes}}" icon="seal" disabled="{{notReady}}" on-click="{{submit}}">{{subLabel}}</x-import>
+      <div class="caption" style="text-align: center; color: var(--ink-muted)">Submitting starts [Guest name]’s stay. The deposit stays locked until check-out.</div>
+    </div>
+  </sc-if>
+  <sc-if value="{{submitted}}" hint-placeholder-val="{{ false }}">
+    <x-import component-from-global-scope="Kautions.Banner" tone="positive" icon="seal" title="Check-in sealed.">All 5 areas are on record with their fingerprints. The stay is active and the ₦100,000 deposit is locked until check-out.</x-import>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"offline":{"editor":"boolean","default":false},"$preview":{"width":390,"height":1840}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.timers = [];
+    this.hashes = ['9f3a1c0b7e44d2a8c21e5b6f0d9a8e7c3b2a1f0e9d8c7b6a5f4e3d2c1b0ac21e', '41be90d3a7f6118e07d841be90d3a7f6118e07d841be90d3a7f6118e07d8', 'c7d2e5b1049a3f6c5a90c7d2e5b1049a3f6c5a90c7d2e5b1049a3f6c5a90', '2e88b7a4d0c1e93fb1f42e88b7a4d0c1e93fb1f42e88b7a4d0c1e93fb1f4', 'a05c6d12f8e7b34977e3a05c6d12f8e7b34977e3a05c6d12f8e7b34977e3'];
+    this.state = {
+      keycards: 2, submitted: false,
+      items: [
+        { name: 'Living room', hint: 'Wide shot from the door.', status: 'synced', error: '' },
+        { name: 'Bedrooms', hint: 'Every bed, wardrobe and the floor.', status: 'synced', error: '' },
+        { name: 'Bathrooms', hint: 'Basin, shower, toilet and mirrors.', status: 'rejected', error: 'Video is 74 s. The limit is 60 s.' },
+        { name: 'Kitchen appliances', hint: 'Cooker, fridge, microwave, kettle.', status: 'empty', error: '' },
+        { name: 'AC, TV & electronics', hint: 'Each unit, screen on if you can.', status: 'empty', error: '' }
+      ]
+    };
+  }
+  componentDidUpdate(prev) {
+    if (prev.offline && !this.props.offline) this.state.items.forEach((it, i) => { if (it.status === 'queued') this.settle(i); });
+  }
+  componentWillUnmount() { this.timers.forEach(clearTimeout); }
+  settle(i) {
+    this.timers.push(setTimeout(() => {
+      this.setState((s) => ({ items: s.items.map((it, j) => (j === i && it.status === 'queued' ? { ...it, status: 'synced' } : it)) }));
+    }, 1400));
+  }
+  capture(i) {
+    this.setState((s) => ({ items: s.items.map((it, j) => (j === i ? { ...it, status: 'queued', error: '' } : it)) }), () => {
+      if (!this.props.offline) this.settle(i);
+    });
+  }
+  renderVals() {
+    const offline = !!this.props.offline;
+    const items = this.state.items;
+    const nextIdx = items.findIndex((it) => it.status === 'empty' || it.status === 'rejected');
+    const areas = items.map((it, i) => {
+      const st = it.status, isNext = i === nextIdx;
+      return {
+        name: it.name, hint: it.hint, hash: this.hashes[i],
+        showHint: st === 'empty', showSeal: st !== 'empty', showTake: st !== 'queued',
+        sealState: st === 'synced' ? 'sealed' : st === 'rejected' ? 'rejected' : 'queued',
+        sealLabel: st === 'rejected' ? it.error : st === 'queued' ? (offline ? 'Saved on this phone' : 'Uploading') : '',
+        cardTone: isNext ? 'highlight' : 'default',
+        thumbIcon: st === 'synced' ? 'seal' : st === 'rejected' ? 'alert' : st === 'queued' ? 'clock' : 'camera',
+        iconColor: st === 'synced' ? 'var(--positive)' : st === 'rejected' ? 'var(--danger)' : st === 'queued' ? 'var(--caution)' : 'var(--ink-muted)',
+        segColor: st === 'synced' ? 'var(--fill-returned)' : st === 'queued' ? 'var(--fill-held)' : 'var(--line)',
+        btnVariant: isNext ? 'primary' : st === 'synced' ? 'quiet' : 'secondary',
+        btnIcon: st === 'empty' ? 'camera' : 'retake',
+        btnLabel: st === 'empty' ? 'Take photo or video' : 'Retake',
+        take: () => this.capture(i)
+      };
+    });
+    const done = items.filter((it) => it.status === 'synced').length;
+    const pending = items.filter((it) => it.status === 'queued').length;
+    const ready = done === 5 && !offline;
+    let subLabel = 'Seal check-in';
+    if (offline && pending + done === 5) subLabel = 'Connect to submit';
+    else if (pending > 0) subLabel = 'Uploading ' + pending + '…';
+    else if (done < 5) subLabel = 'Photograph all 5 areas first';
+    return {
+      yes: true, one: 1, twenty: 20, three: 3, offline, areas, doneCount: done,
+      netTone: offline ? 'caution' : 'positive', netIcon: offline ? 'offline' : 'check', netLabel: offline ? 'Offline · saving on phone' : 'Online',
+      keycards: this.state.keycards,
+      subLabel, notReady: !ready,
+      submit: () => { if (ready) this.setState({ submitted: true }); },
+      submitted: this.state.submitted, notSubmitted: !this.state.submitted
+    };
+  }
+}
+</script>
+</body>
+</html>
