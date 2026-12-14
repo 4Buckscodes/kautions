@@ -38,6 +38,8 @@ code, .mono { font-family: var(--mono); font-size: 0.82em; }
 
 /* ---------- mobile party app ---------- */
 .app { max-width: 480px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+/* The public landing page is a responsive marketing surface, not the narrow party app shell. */
+.app.landing-app { width: 100%; max-width: none; }
 .app-header { background: var(--brand); color: var(--brand-ink); padding: 1rem 1.1rem 1.4rem; }
 .app-header .brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; letter-spacing: 0.02em; }
 .app-header .brand img { width: 26px; height: 26px; }
@@ -156,6 +158,13 @@ table.grid th { background: var(--surface-sunken); }
 table.grid tr.row-link:hover td { background: var(--positive-surface); }
 .protected { background: var(--positive-surface); color: var(--positive); }
 .app-main.landing-main { max-width: 1120px; width: 100%; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+.landing-app .app-header { padding: 1.25rem max(1.1rem, calc((100vw - 1120px) / 2)) 2.5rem; }
+.landing-app .app-header .brand { width: 100%; max-width: 1120px; margin: 0 auto; }
+.landing-app .app-header .eyebrow { color: #b7e7d0; }
+.landing-app .app-header .landing-hero .sub,
+.landing-app .app-header .trust-line { color: #e0eee7; }
+.landing-app .app-header .trust-line span { color: #a8e4c4; }
+.landing-app .landing-visual { border: 1px solid rgba(255,255,255,.12); }
 .landing-hero { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(280px,.9fr); gap: 2rem; align-items: center; padding: 2.5rem 0 3rem; }
 .landing-hero-copy { display: grid; gap: 1.1rem; }
 .eyebrow { color: var(--positive); font-size: .72rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
@@ -189,8 +198,9 @@ table.grid tr.row-link:hover td { background: var(--positive-surface); }
 .demo-panel { border:1px solid var(--line); border-radius:18px; padding:1.25rem; background:var(--surface); display:grid; gap:.8rem; }
 .demo-panel form { margin:0; }
 .demo-panel .btn { width:auto; }
-@media (max-width: 800px) {
+@media (max-width: 960px) {
  .landing-hero { grid-template-columns:1fr; padding-top:1.2rem; }
+ .landing-hero h1 { max-width: 14ch; }
  .landing-visual { min-height:280px; }
  .steps-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .principle-panel,.party-panel { grid-template-columns:1fr; }
