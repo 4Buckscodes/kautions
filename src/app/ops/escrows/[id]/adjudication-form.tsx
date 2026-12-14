@@ -21,6 +21,8 @@ type Props = {
   payerLabel: string;
   requiresSenior: boolean;
   operators: Op[];
+  /** Real ops: the signed-in operator decides; no picker. Omitted for the demo and the transitional shared login. */
+  fixedMediator?: Op;
   mediationDueAt: string;
 };
 
@@ -40,7 +42,10 @@ function timeLeft(deadline: string): { text: string; overdue: boolean; usedPct: 
  */
 export function AdjudicationForm(p: Props) {
   const eligible = p.operators.filter((o) => !p.requiresSenior || o.role !== "OPERATOR");
-  const [mediator, setMediator] = useState(eligible[0]?.id ?? "");
+  const fixed = p.fixedMediator;
+  const fixedBlocked = !!fixed && p.requiresSenior && fixed.role === "OPERATOR";
+  const [picked, setMediator] = useState(eligible[0]?.id ?? "");
+  const mediator = fixed ? (fixedBlocked ? "" : fixed.id) : picked;
   const [award, setAward] = useState<number | null>(null);
   const [rationale, setRationale] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
@@ -55,6 +60,8 @@ export function AdjudicationForm(p: Props) {
   const ready = decision !== null && hasWhy && !!mediator && !pending;
   const label = pending
     ? "Settling…"
+    : fixedBlocked
+      ? "Senior mediator required"
     : decision === null
       ? "Choose an outcome first"
       : !hasWhy
@@ -150,16 +157,30 @@ export function AdjudicationForm(p: Props) {
         <textarea value={rationale} onChange={(e) => setRationale(e.target.value)} placeholder="What the photos show, and why this split is fair." />
       </label>
 
-      <label>
-        Deciding mediator
-        <select value={mediator} onChange={(e) => setMediator(e.target.value)}>
-          {eligible.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.fullName} · {ROLE[o.role] ?? o.role}
-            </option>
-          ))}
-        </select>
-      </label>
+      {fixed ? (
+        <div className="figure-row" style={{ padding: "10px 12px", borderRadius: "var(--radius-md)", background: "var(--surface-sunken)" }}>
+          <span>Deciding as</span>
+          <strong>
+            {fixed.fullName} · {ROLE[fixed.role] ?? fixed.role}
+          </strong>
+        </div>
+      ) : (
+        <label>
+          Deciding mediator
+          <select value={mediator} onChange={(e) => setMediator(e.target.value)}>
+            {eligible.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.fullName} · {ROLE[o.role] ?? o.role}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {fixedBlocked && (
+        <div className="alert alert-warn" role="status">
+          This claim is above the escalation threshold, so only a senior mediator or an admin can decide it. Ask one to open this case.
+        </div>
+      )}
 
       {decision !== null && (
         <div className="stack" style={{ gap: "var(--space-2)", border: "1px solid var(--line)", borderRadius: "var(--radius-md)", padding: "12px 14px" }}>

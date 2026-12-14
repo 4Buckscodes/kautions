@@ -307,3 +307,9 @@ input::placeholder, textarea::placeholder { opacity: 1; }
 @media (max-width: 480px) { .hero-actions form .btn { width: 100%; } }
 
 @media (max-width: 480px) { .app-header .brand img { width: 158px; } }
+
+/* ---- Operator sign-in / sign-out ---- */
+.ops-who strong { color: var(--on-stage); font-weight: 600; }
+.ops-signout { font: inherit; font-weight: 600; min-height: 36px; padding: 0.3rem 0.8rem; border-radius: var(--radius-md); border: 1px solid var(--stage-line); background: transparent; color: var(--on-stage); cursor: pointer; }
+.ops-signout:hover { background: var(--stage-raised); }
+.ops-top :focus-visible { outline-color: #fff; }

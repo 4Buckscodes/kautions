@@ -55,6 +55,12 @@ export const users = pgTable("users", {
   role: varchar("role", { length: 32 }).$type<UserRole>().notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
   anonymizedAt: ts("anonymized_at"),
+  // Operator sign-in (migration 0005). Only operator roles can hold a password.
+  passwordHash: text("password_hash"),
+  passwordSetAt: ts("password_set_at"),
+  failedLogins: integer("failed_logins").notNull().default(0),
+  lockedUntil: ts("locked_until"),
+  lastLoginAt: ts("last_login_at"),
 });
 
 export const subjectsOfDeposit = pgTable("subjects_of_deposit", {

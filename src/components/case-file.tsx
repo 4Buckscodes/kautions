@@ -29,6 +29,7 @@ export async function loadOperators(): Promise<Operator[]> {
 export async function CaseFile({
   graph,
   operators,
+  decidingAs,
   back,
   adjudicate,
   showPartyLinks,
@@ -39,6 +40,8 @@ export async function CaseFile({
 }: {
   graph: EscrowGraph;
   operators: Operator[];
+  /** The signed-in operator who will decide (real ops). Absent in the public demo and the transitional shared login, which pick from `operators`. */
+  decidingAs?: Operator;
   back: { href: string; label: string };
   /** Bound server action that settles the open dispute; omit to hide the settlement form. */
   adjudicate?: (disputeId: string) => (input: AdjudicationInput) => Promise<ActionResult>;
@@ -95,6 +98,7 @@ export async function CaseFile({
           payerLabel={lx.deposit_payer}
           requiresSenior={dispute.requiresSenior}
           operators={operators}
+          fixedMediator={decidingAs}
           mediationDueAt={new Date(new Date(dispute.createdAt).getTime() + profile.time_windows.mediation_sla_hours * 3_600_000).toISOString()}
         />
       )}

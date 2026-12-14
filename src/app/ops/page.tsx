@@ -6,12 +6,14 @@ import { ProfileRegistry } from "@/core/profiles/registry";
 import { ESCROW_STATES } from "@/core/db/schema";
 import { Badge, fmt, StateBadge } from "@/components/ui";
 import { RunSweepsButton } from "./run-sweeps";
+import { requireOpsPrincipal } from "./auth";
 
 export const dynamic = "force-dynamic";
 
 const SLA_TONE = { ok: "ok", due_soon: "warn", breached: "danger", none: "neutral" } as const;
 
 export default async function OpsQueue({ searchParams }: { searchParams: Promise<{ profile_id?: string; state?: string }> }) {
+  await requireOpsPrincipal();
   after(maybeRunSweeps); // opening the console also runs any overdue timers
   const sp = await searchParams;
   const profileId = sp.profile_id || undefined;

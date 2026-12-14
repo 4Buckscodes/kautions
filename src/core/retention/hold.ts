@@ -12,8 +12,11 @@ export const holdInput = z
   .object({ hold: z.boolean(), reason: z.string().trim().max(1000).optional() })
   .refine((v) => !v.hold || (v.reason?.length ?? 0) >= 5, { message: "a reason of at least 5 characters is required to place a hold", path: ["reason"] });
 
-/** Places or releases a legal hold that blocks all retention removal for one escrow. */
-export async function setRetentionHold(escrowId: string, body: unknown): Promise<Escrow> {
+/**
+ * Places or releases a legal hold that blocks all retention removal for one escrow.
+ * `actorId` is the signed-in operator (null for the machine API key, which has no personal identity).
+ */
+export async function setRetentionHold(escrowId: string, body: unknown, actorId: string | null = null): Promise<Escrow> {
   const input = parse(holdInput, body);
   return withTx(async (tx) => {
     const e = await lockEscrow(tx, escrowId, { kind: "ops" });
@@ -27,7 +30,7 @@ export async function setRetentionHold(escrowId: string, body: unknown): Promise
       .returning();
     await recordAuditLog(tx, {
       escrowId,
-      actorId: null,
+      actorId,
       action: input.hold ? "RETENTION_HOLD_PLACED" : "RETENTION_HOLD_RELEASED",
       prevState: e.state,
       newState: e.state,
