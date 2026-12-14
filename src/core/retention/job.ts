@@ -2,7 +2,7 @@
 //   - evidence files are deleted after the evidence period (rows + SHA-256 fingerprints are kept),
 //   - free text and personal details are removed after the personal-data period,
 // unless a legal hold is set. Money records (ledger, transactions) are never touched.
-// Also trims delivered outbox rows and old idempotency keys.
+// Also trims delivered outbox rows, old idempotency keys and old job-run history.
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { claims, disputes, escrows, evidenceItems, inspectionRecords, transactions, TERMINAL_STATES } from "../db/schema";
 import { getDb, withTx } from "../db/client";
@@ -12,6 +12,7 @@ import { getObjectStore } from "../evidence/object-store";
 import { lockEscrow } from "../escrow/state-machine";
 import { PAYOUT_TYPES } from "../outbox/outbox";
 import { addMonthsUtc, idempotencyRetentionDays, outboxRetentionDays, platformPolicy, policyFor } from "./policy";
+import { pruneJobRuns } from "../jobs/runs";
 import { log } from "../util/log";
 
 export const REMOVED_TEXT = "[removed under the retention policy]";
@@ -23,6 +24,7 @@ export type RetentionSummary = {
   usersAnonymized: number;
   outboxDeleted: number;
   idempotencyDeleted: number;
+  jobRunsDeleted: number;
   errors: string[];
 };
 
@@ -154,6 +156,7 @@ export async function runRetention(opts: { now?: Date; maxEscrows?: number; budg
     usersAnonymized: 0,
     outboxDeleted: 0,
     idempotencyDeleted: 0,
+    jobRunsDeleted: 0,
     errors: [],
   };
   const candidates = await findCandidates(now, opts.maxEscrows ?? 200);
@@ -172,6 +175,7 @@ export async function runRetention(opts: { now?: Date; maxEscrows?: number; budg
     summary.usersAnonymized = await anonymizeUsers(now);
     summary.outboxDeleted = await trim("outbox", now, deadline);
     summary.idempotencyDeleted = await trim("idempotency", now, deadline);
+    summary.jobRunsDeleted = await pruneJobRuns(now);
   } catch (err) {
     summary.errors.push(`cleanup: ${(err as Error).message}`);
   }
