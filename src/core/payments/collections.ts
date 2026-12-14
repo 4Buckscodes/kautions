@@ -17,6 +17,7 @@ import { assertState, lockEscrow, transition, type Actor } from "../escrow/state
 import { Messages } from "../escrow/messages";
 import { parse } from "../escrow/service";
 import { partyLink } from "../access";
+import { appBaseUrl } from "../util/config";
 
 /** Prefix of failure_reason on a collection whose payment arrived with the wrong amount (needs a human). */
 export const AMOUNT_MISMATCH = "AMOUNT MISMATCH";
@@ -97,16 +98,18 @@ export async function fundEscrow(actor: Actor, escrowId: string, body: unknown, 
 export const checkoutInput = z.object({ callback_url: z.string().url().max(2000).optional() });
 
 /** Starts a hosted checkout for the payer; the escrow is funded when the provider reports success. */
-export async function startCheckout(actor: Actor, escrowId: string, body: unknown, attemptKey: string) {
+export async function startCheckout(actor: Actor, escrowId: string, body: unknown, attemptKey: string, origin?: string) {
   const input = parse(checkoutInput, body);
   const { escrow, t, email } = await reserveCollection(actor, escrowId, attemptKey);
-  const callbackUrl = input.callback_url ?? partyLink(escrow.id, escrow.payerId);
+  const baseUrl = appBaseUrl(origin);
+  const callbackUrl = input.callback_url ?? partyLink(escrow.id, escrow.payerId, "", origin);
   const { authorizationUrl, providerRef } = await getAdapters().payment.initializeCheckout({
     amountKobo: t.amountKobo,
     currency: escrow.currency,
     reference: t.idempotencyKey,
     payerEmail: email,
     callbackUrl,
+    baseUrl,
   });
   await withTx(async (tx) => {
     const locked = await lockEscrow(tx, escrowId, actor);

@@ -45,7 +45,7 @@ export interface IPaymentProvider {
   /** Collects funds from the payer with a reusable token or a completed provider payment. Idempotent on `reference`. */
   charge(input: { amountKobo: number; currency: string; token: string; reference: string; payerId: string; payerEmail: string }): Promise<ProviderResult>;
   /** Starts a hosted checkout; the outcome arrives later as a `charge` event. Idempotent on `reference`. */
-  initializeCheckout(input: { amountKobo: number; currency: string; reference: string; payerEmail: string; callbackUrl: string }): Promise<{ authorizationUrl: string; providerRef: string }>;
+  initializeCheckout(input: { amountKobo: number; currency: string; reference: string; payerEmail: string; callbackUrl: string; baseUrl: string }): Promise<{ authorizationUrl: string; providerRef: string }>;
   /** Sends funds to a beneficiary's bank account. Idempotent on `reference`. */
   transfer(input: { amountKobo: number; currency: string; recipient: PayoutRecipient; reference: string; narration: string }): Promise<ProviderResult>;
   /** Looks up the current outcome of an earlier charge or transfer by provider reference. */
@@ -87,12 +87,13 @@ export class MockPaymentAdapter implements IPaymentProvider {
     return res;
   }
 
-  async initializeCheckout(input: { amountKobo: number; currency: string; reference: string; callbackUrl: string }) {
+  async initializeCheckout(input: { amountKobo: number; currency: string; reference: string; callbackUrl: string; baseUrl: string }) {
     const providerRef = this.ref(input.reference);
     if (!this.byRef.has(providerRef)) {
       this.byRef.set(providerRef, { kind: "charge", status: "PENDING", providerRef, amountKobo: input.amountKobo, currency: input.currency });
     }
-    const base = (process.env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+    // The checkout page lives in this app, so its address is the base URL the caller resolved.
+    const base = input.baseUrl.replace(/\/$/, "");
     return { authorizationUrl: `${base}/mock-checkout/${providerRef}?callback=${encodeURIComponent(input.callbackUrl)}`, providerRef };
   }
 

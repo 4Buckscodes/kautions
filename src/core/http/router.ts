@@ -18,7 +18,7 @@ import { evidenceService } from "../evidence/service";
 import { runAllSweeps } from "../timers/sweeps";
 import { flushOutbox } from "../outbox/outbox";
 import { maybeRunSweeps } from "../timers/opportunistic";
-import { envFlag } from "../util/config";
+import { envFlag, requestOrigin } from "../util/config";
 import { sha256Hex } from "../util/crypto";
 import { log } from "../util/log";
 import { authenticateApiKey, authenticateParty, type Principal } from "./auth";
@@ -88,9 +88,9 @@ route("POST", "/v1/escrows/:id/fund", "tenant", async ({ principal, params, body
   return { status: 200, body: { escrow: serializeEscrow(r.escrow), transaction_id: r.transaction_id, payment_status: "SUCCESS", ledger: await collectionLedger(r.escrow.id) } };
 });
 
-route("POST", "/v1/escrows/:id/checkout", "tenant", async ({ principal, params, body, idemKey }) => ({
+route("POST", "/v1/escrows/:id/checkout", "tenant", async ({ req, principal, params, body, idemKey }) => ({
   status: 201,
-  body: await startCheckout(actorOf(principal), params.id!, body, idemKey!),
+  body: await startCheckout(actorOf(principal), params.id!, body, idemKey!, requestOrigin(req)),
 }));
 
 route("POST", "/v1/escrows/:id/cancel", "tenant", async ({ principal, params }) => ({
@@ -189,11 +189,11 @@ route("GET", "/v1/party/escrows/:id", "party", async ({ principal, params }) => 
   body: await getEscrowGraph(actorOf(principal), params.id!),
 }));
 
-route("POST", "/v1/party/escrows/:id/checkout", "party", async ({ principal, params, body, idemKey }) => {
+route("POST", "/v1/party/escrows/:id/checkout", "party", async ({ req, principal, params, body, idemKey }) => {
   const p = principal as { userId: string; escrowId: string };
   const [e] = await getDb().select({ payerId: escrows.payerId }).from(escrows).where(eq(escrows.id, p.escrowId));
   if (e?.payerId !== p.userId) throw new ForbiddenError("Only the deposit payer can pay");
-  return { status: 201, body: await startCheckout(actorOf(principal), params.id!, body, idemKey!) };
+  return { status: 201, body: await startCheckout(actorOf(principal), params.id!, body, idemKey!, requestOrigin(req)) };
 });
 
 route("POST", "/v1/party/escrows/:id/evidence", "party", async ({ principal, params, form }) =>
