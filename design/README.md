@@ -27,6 +27,6 @@ Artboards in the canvas's own format (`.dc.html`). They need the canvas viewer's
 | `Guest.dc.html` | D: guest's first screen | Built on the design system |
 | `Split.dc.html` | D2: claim filed, the split moment | Built on the design system |
 | `Recorder.dc.html` | E: host check-in recorder | Built on the design system |
-| `Console.dc.html` | F: mediator review console | Original styling; to be rebuilt |
+| `Console.dc.html` | F: mediator review console | Built on the design system (light page, 1440 wide) |
 
 `ds/kautions/` is the copy of the design system the canvas loads; `canvas.json` is the board layout.
