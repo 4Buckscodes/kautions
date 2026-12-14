@@ -24,7 +24,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const recent = demo ? await getDb().select().from(escrows).orderBy(desc(escrows.createdAt)).limit(10) : [];
 
   return (
-    <div className="app">
+    <div className="app landing-app">
       <DemoBanner />
       <header className="app-header">
         <div className="brand"><img src="/icon.svg" alt="" /> Kautions</div>
