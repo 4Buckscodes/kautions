@@ -7,6 +7,7 @@ import type { getEscrowGraph } from "@/core/escrow/queries";
 import { Badge, fmt, fmtDate, humanize, StateBadge } from "@/components/ui";
 import { RedispatchButton } from "@/app/ops/escrows/[id]/redispatch-button";
 import { AdjudicationForm, type AdjudicationInput } from "@/app/ops/escrows/[id]/adjudication-form";
+import { HoldControl } from "@/app/ops/escrows/[id]/hold-control";
 import type { ActionResult } from "@/app/ops/actions";
 
 export type EscrowGraph = Awaited<ReturnType<typeof getEscrowGraph>>;
@@ -30,6 +31,7 @@ export async function CaseFile({
   adjudicate,
   showPartyLinks,
   showRedispatch,
+  showRetentionControls = false,
   aside,
 }: {
   graph: EscrowGraph;
@@ -39,6 +41,7 @@ export async function CaseFile({
   adjudicate?: (disputeId: string) => (input: AdjudicationInput) => Promise<ActionResult>;
   showPartyLinks: boolean;
   showRedispatch: boolean;
+  showRetentionControls?: boolean;
   aside?: ReactNode;
 }) {
   const { escrow, profile, subject } = graph;
@@ -57,16 +60,22 @@ export async function CaseFile({
 
   const media = (e: (typeof ev)[number] | undefined, caption: string) => (
     <figure style={{ margin: 0 }}>
-      {e ? (
+      {e?.purged ? (
+        <div className="empty-media">
+          Removed after
+          <br />
+          retention period
+        </div>
+      ) : e ? (
         e.content_type.startsWith("video/") ? (
-          <video src={e.url} controls preload="metadata" />
+          <video src={e.url!} controls preload="metadata" />
         ) : e.content_type === "application/pdf" ? (
-          <a href={e.url} target="_blank">
+          <a href={e.url!} target="_blank">
             Open PDF
           </a>
         ) : (
-          <a href={e.url} target="_blank">
-            <img src={e.url} alt={e.slot_key} loading="lazy" />
+          <a href={e.url!} target="_blank">
+            <img src={e.url!} alt={e.slot_key} loading="lazy" />
           </a>
         )
       ) : (
@@ -273,6 +282,29 @@ export async function CaseFile({
           </section>
 
           {aside}
+          <section className="card">
+            <h2>Data retention</h2>
+            {graph.retention.closed_at ? (
+              <dl className="kv">
+                <dt>Photos &amp; videos</dt>
+                <dd>{graph.retention.evidence_removed_at ? `removed ${fmtDate(graph.retention.evidence_removed_at)}` : `removed after ${fmtDate(graph.retention.evidence_due_at)}`}</dd>
+                <dt>Personal details &amp; free text</dt>
+                <dd>{graph.retention.personal_data_removed_at ? `removed ${fmtDate(graph.retention.personal_data_removed_at)}` : `removed after ${fmtDate(graph.retention.personal_data_due_at)}`}</dd>
+                <dt>Money records</dt>
+                <dd>kept</dd>
+                <dt>Legal hold</dt>
+                <dd>{graph.retention.hold ? <Badge tone="warn">ON</Badge> : "none"}</dd>
+              </dl>
+            ) : (
+              <small>The retention clock starts when this escrow closes.</small>
+            )}
+            {graph.retention.hold && graph.retention.hold_reason && <p style={{ marginTop: "0.5rem" }}>Reason: {graph.retention.hold_reason}</p>}
+            {showRetentionControls && !graph.retention.personal_data_removed_at && (
+              <div style={{ marginTop: "0.75rem" }}>
+                <HoldControl escrowId={escrow.id} held={graph.retention.hold} />
+              </div>
+            )}
+          </section>
           {dispute && !dispute.resolvedAt && escrow.state === "IN_MEDIATION" && adjudicate && (
             <AdjudicationForm
               submit={adjudicate(dispute.id)}

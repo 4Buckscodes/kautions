@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 /** Write-once media storage. Production: S3 / R2 bucket with Object Lock (WORM). */
 export interface IObjectStore {
@@ -8,6 +8,8 @@ export interface IObjectStore {
   /** Stores bytes under `key`, verifying SHA-256 end to end. Returns the canonical media URL. */
   put(key: string, bytes: Uint8Array, meta: { sha256Hex: string; contentType: string }): Promise<string>;
   get(mediaUrl: string): Promise<{ bytes: Uint8Array; contentType: string } | null>;
+  /** Deletes objects (retention). Missing objects count as deleted; locked or failing ones are reported. */
+  deleteMany(mediaUrls: string[]): Promise<{ deleted: string[]; failed: { url: string; error: string }[] }>;
 }
 
 export class S3ObjectStore implements IObjectStore {
@@ -61,6 +63,33 @@ export class S3ObjectStore implements IObjectStore {
       }),
     );
   }
+  async deleteMany(mediaUrls: string[]) {
+    const deleted: string[] = [];
+    const failed: { url: string; error: string }[] = [];
+    const byBucket = new Map<string, { url: string; key: string }[]>();
+    for (const url of mediaUrls) {
+      const m = /^s3:\/\/([^/]+)\/(.+)$/.exec(url);
+      if (!m) failed.push({ url, error: "not an s3 url" });
+      else byBucket.set(m[1]!, [...(byBucket.get(m[1]!) ?? []), { url, key: m[2]! }]);
+    }
+    for (const [bucket, items] of byBucket) {
+      for (let i = 0; i < items.length; i += 1000) {
+        const chunk = items.slice(i, i + 1000);
+        try {
+          const out = await this.client.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: chunk.map((c) => ({ Key: c.key })), Quiet: false } }));
+          const errors = new Map((out.Errors ?? []).map((e) => [e.Key!, `${e.Code}: ${e.Message}`]));
+          for (const c of chunk) {
+            const err = errors.get(c.key);
+            if (err) failed.push({ url: c.url, error: err });
+            else deleted.push(c.url);
+          }
+        } catch (err) {
+          for (const c of chunk) failed.push({ url: c.url, error: (err as Error).message });
+        }
+      }
+    }
+    return { deleted, failed };
+  }
   async get(mediaUrl: string) {
     const m = /^s3:\/\/([^/]+)\/(.+)$/.exec(mediaUrl);
     if (!m) return null;
@@ -96,6 +125,25 @@ export class LocalObjectStore implements IObjectStore {
       if (existing.sha256Hex !== meta.sha256Hex) throw new Error(`object ${key} already exists with different content`);
     }
     return `local://${key}`;
+  }
+  async deleteMany(mediaUrls: string[]) {
+    const deleted: string[] = [];
+    const failed: { url: string; error: string }[] = [];
+    for (const url of mediaUrls) {
+      if (!url.startsWith("local://")) {
+        failed.push({ url, error: "not a local url" });
+        continue;
+      }
+      try {
+        const p = this.resolve(url.slice("local://".length));
+        await fs.rm(p, { force: true });
+        await fs.rm(`${p}.meta.json`, { force: true });
+        deleted.push(url);
+      } catch (err) {
+        failed.push({ url, error: (err as Error).message });
+      }
+    }
+    return { deleted, failed };
   }
   async get(mediaUrl: string) {
     if (!mediaUrl.startsWith("local://")) return null;

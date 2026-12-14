@@ -54,6 +54,7 @@ export const users = pgTable("users", {
   accountNumber: varchar("account_number", { length: 32 }),
   role: varchar("role", { length: 32 }).$type<UserRole>().notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
+  anonymizedAt: ts("anonymized_at"),
 });
 
 export const subjectsOfDeposit = pgTable("subjects_of_deposit", {
@@ -80,6 +81,8 @@ export const ESCROW_STATES = [
   "CANCELLED",
 ] as const;
 export type EscrowState = (typeof ESCROW_STATES)[number];
+/** States with no exits: the escrow is closed and its retention clock runs. */
+export const TERMINAL_STATES: readonly EscrowState[] = ["ADJUDICATED_AND_SETTLED", "REFUNDED_FULL", "CANCELLED"];
 
 export const escrows = pgTable("escrows", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -98,6 +101,12 @@ export const escrows = pgTable("escrows", {
   claimDeadlineAt: ts("claim_deadline_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
+  closedAt: ts("closed_at"),
+  evidencePurgedAt: ts("evidence_purged_at"),
+  piiPurgedAt: ts("pii_purged_at"),
+  retentionHold: boolean("retention_hold").notNull().default(false),
+  retentionHoldReason: text("retention_hold_reason"),
+  retentionHoldAt: ts("retention_hold_at"),
 });
 export type Escrow = typeof escrows.$inferSelect;
 
@@ -124,6 +133,7 @@ export const evidenceItems = pgTable("evidence_items", {
   sha256Hash: varchar("sha256_hash", { length: 64 }).notNull(),
   capturedAt: ts("captured_at").notNull(),
   uploadedAt: ts("uploaded_at").notNull().defaultNow(),
+  purgedAt: ts("purged_at"),
   claimId: uuid("claim_id"),
   contentType: varchar("content_type", { length: 128 }).notNull(),
   byteSize: bigint("byte_size", { mode: "number" }).notNull(),

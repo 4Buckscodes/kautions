@@ -22,6 +22,7 @@ import { escrowAccountBalances, escrowLedgerTotals } from "../ledger/ledger";
 import { verifyAuditChain } from "../audit/audit";
 import { partyLink, signedMediaPath } from "../access";
 import { assertEscrowAccess, type Actor } from "./state-machine";
+import { dueDates, policyFor } from "../retention/policy";
 import { feeBreakdown } from "./service";
 
 const HOUR = 3_600_000;
@@ -95,8 +96,21 @@ export async function getEscrowGraph(actor: Actor, escrowId: string) {
       byte_size: e.byteSize,
       captured_at: e.capturedAt,
       uploaded_at: e.uploadedAt,
-      url: signedMediaPath(e.id),
+      purged: e.purgedAt !== null,
+      url: e.purgedAt ? null : signedMediaPath(e.id),
     })),
+    retention: (() => {
+      const due = escrow.closedAt ? dueDates(escrow.closedAt, policyFor(profile)) : null;
+      return {
+        closed_at: escrow.closedAt,
+        evidence_due_at: due?.evidenceDueAt ?? null,
+        personal_data_due_at: due?.personalDataDueAt ?? null,
+        evidence_removed_at: escrow.evidencePurgedAt,
+        personal_data_removed_at: escrow.piiPurgedAt,
+        hold: escrow.retentionHold,
+        hold_reason: escrow.retentionHoldReason,
+      };
+    })(),
     claims: claimRows.map((c) => ({
       ...c,
       reason_label: profile.claim_reason_taxonomy.find((r) => r.code === c.reasonCode)?.label ?? c.reasonCode,
@@ -134,6 +148,7 @@ export function serializeEscrow(e: Escrow) {
     claim_deadline_at: e.claimDeadlineAt,
     created_at: e.createdAt,
     updated_at: e.updatedAt,
+    closed_at: e.closedAt,
   };
 }
 

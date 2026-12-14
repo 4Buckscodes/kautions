@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { escrows, inspectionRecords, subjectsOfDeposit, tenants, transactions, users, type Escrow, type InspectionType } from "../db/schema";
 import { getDb, pgErrorCode, withTx } from "../db/client";
@@ -8,6 +8,7 @@ import { validateCustomFields } from "../profiles/custom-fields";
 import type { ProfileConfig } from "../profiles/schema";
 import { computeCustodyFee } from "../fees";
 import { recordAuditLog } from "../audit/audit";
+import { canonicalJson, sha256Hex } from "../util/crypto";
 import { Outbox } from "../outbox/outbox";
 import { attachToInspection } from "../evidence/service";
 import { assertActingUser, assertState, lockEscrow, transition, type Actor } from "./state-machine";
@@ -50,6 +51,8 @@ export async function createEscrow(actor: Extract<Actor, { kind: "tenant" }>, bo
 
   const feeKobo = computeCustodyFee(profile, input.amount_kobo);
   return withTx(async (tx) => {
+    const gone = await tx.select({ id: users.id }).from(users).where(and(inArray(users.id, [input.payer_id, input.holder_id]), isNotNull(users.anonymizedAt)));
+    if (gone.length) throw new ValidationError("A party's personal data has been removed under the retention policy; they must be registered again");
     const [row] = await tx
       .insert(escrows)
       .values({
@@ -180,7 +183,7 @@ export async function recordInspection(actor: Actor, escrowId: string, type: Ins
       action: opening ? "CHECK_IN_RECORDED" : "CHECK_OUT_RECORDED",
       prevState: escrow.state,
       newState: updated.state,
-      payload: { inspection_id: inspection!.id, client_ts: clientTs.toISOString(), evidence: evidenceSummary, custom_fields: customFields },
+      payload: { inspection_id: inspection!.id, client_ts: clientTs.toISOString(), evidence: evidenceSummary, custom_fields_sha256: sha256Hex(canonicalJson(customFields)) },
     });
     return { escrow: updated, inspection: inspection! };
   });

@@ -6,6 +6,7 @@ import { ForbiddenError, InvalidStateTransitionError, NotFoundError, ValidationE
 import { ProfileRegistry } from "../profiles/registry";
 import { Postings, recordTransaction } from "../ledger/ledger";
 import { recordAuditLog } from "../audit/audit";
+import { sha256Hex } from "../util/crypto";
 import { Outbox } from "../outbox/outbox";
 import { parse } from "../escrow/service";
 import { assertState, lockEscrow, transition } from "../escrow/state-machine";
@@ -91,7 +92,7 @@ export async function adjudicateDispute(disputeId: string, body: unknown) {
       action: "DISPUTE_ADJUDICATED",
       prevState: escrow.state,
       newState: updated.state,
-      payload: { disputeId, decision: input.decision, awardedHolderKobo: holderKobo, refundedPayerKobo: payerKobo, rationale: input.rationale, transactions: txIds },
+      payload: { disputeId, decision: input.decision, awardedHolderKobo: holderKobo, refundedPayerKobo: payerKobo, rationale_sha256: sha256Hex(input.rationale), transactions: txIds },
     });
     const text = Messages.adjudicated(profile, holderKobo, payerKobo);
     await Outbox.sms(tx, updated, escrow.payerId, "dispute.adjudicated", text);

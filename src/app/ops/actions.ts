@@ -5,6 +5,7 @@ import { runAllSweeps } from "@/core/timers/sweeps";
 import { flushOutbox } from "@/core/outbox/outbox";
 import { AppError } from "@/core/errors";
 import { redispatchPayout } from "@/core/payments/events";
+import { setRetentionHold } from "@/core/retention/hold";
 
 export type ActionResult = { ok: true; message: string } | { ok: false; message: string };
 
@@ -39,6 +40,17 @@ export async function redispatchAction(transactionId: string, escrowId: string):
     await flushOutbox();
     revalidatePath(`/ops/escrows/${escrowId}`);
     return { ok: true, message: "Payout sent again." };
+  } catch (err) {
+    if (err instanceof AppError && err.status < 500) return { ok: false, message: err.message };
+    throw err;
+  }
+}
+
+export async function retentionHoldAction(escrowId: string, hold: boolean, reason: string): Promise<ActionResult> {
+  try {
+    await setRetentionHold(escrowId, { hold, reason });
+    revalidatePath(`/ops/escrows/${escrowId}`);
+    return { ok: true, message: hold ? "Legal hold placed: nothing will be removed." : "Hold released." };
   } catch (err) {
     if (err instanceof AppError && err.status < 500) return { ok: false, message: err.message };
     throw err;
