@@ -213,3 +213,24 @@ table.grid tr.row-link:hover td { background: var(--positive-surface); }
  .landing-visual { min-height:260px; }
  .ops-body { padding:1rem .75rem 2rem; overflow-x:auto; }
 }
+
+/* ---- Accessibility fixes (contrast, focus, dark theme forms) ---- */
+/* Dark party app: custom properties are re-resolved here so muted text follows the dark palette. */
+.app[data-theme="dark"] { --muted: var(--ink-muted); }
+.app[data-theme="dark"] input,
+.app[data-theme="dark"] select,
+.app[data-theme="dark"] textarea { background: var(--surface-sunken); color: var(--ink); border-color: var(--line-strong); }
+.app[data-theme="dark"] input::placeholder,
+.app[data-theme="dark"] textarea::placeholder { color: var(--ink-muted); opacity: 1; }
+.app[data-theme="dark"] input[type="file"]::file-selector-button { background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 8px; padding: 0.35rem 0.7rem; margin-right: 0.6rem; font: inherit; cursor: pointer; }
+.app[data-theme="dark"] .btn-danger { background: var(--danger); color: #fff; }
+.app[data-theme="dark"] .btn-secondary:disabled,
+.app[data-theme="dark"] .btn:disabled { opacity: 0.5; }
+/* Dark green headers: light focus rings and buttons that are visible against the header. */
+.app-header :focus-visible { outline-color: #fff; }
+.landing-app .app-header .hero-primary { background: #fff; color: var(--forest); }
+.landing-app .app-header .hero-secondary { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.7); }
+.landing-app .app-header .hero-secondary:hover { background: rgba(255,255,255,.12); }
+.hero-actions form { display: contents; }
+.hero-actions form .btn { width: auto; min-width: 170px; }
+@media (max-width: 480px) { .hero-actions form .btn { width: 100%; } }
