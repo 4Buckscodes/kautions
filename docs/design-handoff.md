@@ -1,6 +1,6 @@
 # Kautions UI/UX — handoff brief for the next agent
 
-You are taking over a design effort for Kautions, a caution-deposit custody and dispute product (see `README.md` in this repo). Work so far lives in two private claude.ai artifacts owned by the user, plus this brief. Nothing from the design work is committed to the repo yet.
+You are taking over a design effort for Kautions, a caution-deposit custody and dispute product (see `README.md` in this repo). Work so far lives in two private claude.ai artifacts owned by the user, plus this brief. A copy of both artifacts' files, taken 14 Dec 2026, is in `design/` (see `design/README.md`): use it to build the app, but treat the artifacts as the live versions and refresh the copy after changing them.
 
 ## The two artifacts
 
