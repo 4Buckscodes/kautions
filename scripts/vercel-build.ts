@@ -33,6 +33,11 @@ if ((process.env.OBJECT_STORE ?? "local") === "s3") {
   try {
     const r = await objectStoreSelfTest();
     console.log(`[vercel-build] object store OK: ${r.store} write-once round trip with SHA-256 verified in ${r.ms}ms (${r.key})`);
+    console.log(
+      r.deleteOk
+        ? "[vercel-build] object store delete OK (retention can remove expired evidence)"
+        : `[vercel-build] WARNING object store delete FAILED: ${r.deleteError} (a bucket lock rule would cause this; retention cannot remove evidence until it is fixed)`,
+    );
   } catch (err) {
     const e = err as { name?: string; message?: string; $metadata?: { httpStatusCode?: number } };
     console.warn(`[vercel-build] WARNING object store check FAILED: ${e.name ?? "Error"} (HTTP ${e.$metadata?.httpStatusCode ?? "?"}): ${e.message}`);
