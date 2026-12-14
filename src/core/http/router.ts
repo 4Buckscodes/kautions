@@ -1,11 +1,15 @@
 // Framework-agnostic HTTP API (Web Request -> Response). Mounted by Next.js at /v1/* and called
 // directly by the test-suite.
 import { and, eq } from "drizzle-orm";
-import { escrows, ledgerEntries, transactions } from "../db/schema";
+import { escrows, ledgerEntries, transactions, verticalProfiles } from "../db/schema";
 import { getDb } from "../db/client";
 import { AppError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { ProfileRegistry } from "../profiles/registry";
-import { cancelEscrow, createEscrow, fundEscrow, recordInspection } from "../escrow/service";
+import { cancelEscrow, createEscrow, recordInspection } from "../escrow/service";
+import { fundEscrow, startCheckout } from "../payments/collections";
+import { handleProviderWebhook, redispatchPayout } from "../payments/events";
+import { WebhookSignatureError } from "../adapters/payment";
+import { setRetentionHold } from "../retention/hold";
 import { fileClaim, respondToClaim } from "../claims/service";
 import { adjudicateDispute } from "../disputes/service";
 import { getEscrowGraph, listOpsEscrows, serializeEscrow } from "../escrow/queries";
@@ -13,14 +17,15 @@ import { assertEscrowAccess, type Actor } from "../escrow/state-machine";
 import { evidenceService } from "../evidence/service";
 import { runAllSweeps } from "../timers/sweeps";
 import { flushOutbox } from "../outbox/outbox";
+import { maybeRunSweeps } from "../timers/opportunistic";
 import { envFlag } from "../util/config";
 import { sha256Hex } from "../util/crypto";
 import { log } from "../util/log";
 import { authenticateApiKey, authenticateParty, type Principal } from "./auth";
 import { abandonIdempotent, beginIdempotent, completeIdempotent, readIdempotencyKey } from "./idempotency";
 
-type Auth = "tenant" | "ops" | "tenant_or_ops" | "party" | "none";
-type Ctx = { req: Request; params: Record<string, string>; principal: Principal | null; body: unknown; form: FormData | null; idemKey: string | null; url: URL };
+type Auth = "tenant" | "ops" | "tenant_or_ops" | "party" | "none" | "webhook";
+type Ctx = { req: Request; params: Record<string, string>; principal: Principal | null; body: unknown; form: FormData | null; idemKey: string | null; url: URL; raw: Uint8Array | null };
 type Result = { status: number; body: unknown };
 type Route = { method: "GET" | "POST"; pattern: RegExp; keys: string[]; auth: Auth; handler: (ctx: Ctx) => Promise<Result> };
 
@@ -51,7 +56,12 @@ async function collectionLedger(escrowId: string) {
 }
 
 // ---------------------------------------------------------------- health / profiles
-route("GET", "/v1/health", "none", async () => ({ status: 200, body: { ok: true } }));
+route("GET", "/v1/health", "none", async () => {
+  // Proves the database is reachable and migrated, without exposing any data.
+  const started = Date.now();
+  const rows = await getDb().select({ id: verticalProfiles.profileId }).from(verticalProfiles).limit(1);
+  return { status: 200, body: { ok: true, database: rows.length ? "ready" : "empty", db_ms: Date.now() - started } };
+});
 
 route("GET", "/v1/profiles/:profileId/:version", "tenant_or_ops", async ({ params }) => ({
   status: 200,
@@ -71,8 +81,17 @@ route("GET", "/v1/escrows/:id", "tenant_or_ops", async ({ principal, params }) =
 
 route("POST", "/v1/escrows/:id/fund", "tenant", async ({ principal, params, body, idemKey }) => {
   const r = await fundEscrow(actorOf(principal), params.id!, body, idemKey!);
-  return { status: 200, body: { escrow: serializeEscrow(r.escrow), transaction_id: r.transaction_id, ledger: await collectionLedger(r.escrow.id) } };
+  if (r.kind === "pending") {
+    // The provider will confirm asynchronously (webhook); escrow.funded fires when it does.
+    return { status: 202, body: { escrow: serializeEscrow(r.escrow), transaction_id: r.transaction_id, payment_status: "PENDING" } };
+  }
+  return { status: 200, body: { escrow: serializeEscrow(r.escrow), transaction_id: r.transaction_id, payment_status: "SUCCESS", ledger: await collectionLedger(r.escrow.id) } };
 });
+
+route("POST", "/v1/escrows/:id/checkout", "tenant", async ({ principal, params, body, idemKey }) => ({
+  status: 201,
+  body: await startCheckout(actorOf(principal), params.id!, body, idemKey!),
+}));
 
 route("POST", "/v1/escrows/:id/cancel", "tenant", async ({ principal, params }) => ({
   status: 200,
@@ -144,11 +163,38 @@ route("GET", "/v1/ops/escrows", "ops", async ({ url }) => ({
 
 route("POST", "/v1/ops/sweeps", "ops", async () => ({ status: 200, body: await runAllSweeps() }));
 
+route("POST", "/v1/ops/transactions/:id/redispatch", "ops", async ({ params, body }) => ({
+  status: 200,
+  body: { transaction: await redispatchPayout(params.id!, ((body as { operator_id?: string } | undefined)?.operator_id) ?? null) },
+}));
+
+route("POST", "/v1/ops/escrows/:id/retention-hold", "ops", async ({ params, body }) => ({
+  status: 200,
+  body: { escrow: serializeEscrow(await setRetentionHold(params.id!, body)) },
+}));
+
+// ---------------------------------------------------------------- payment provider webhooks (signed by the provider)
+route("POST", "/v1/webhooks/psp", "webhook", async ({ req, raw }) => {
+  try {
+    return { status: 200, body: await handleProviderWebhook(req.headers, raw!) };
+  } catch (err) {
+    if (err instanceof WebhookSignatureError) return { status: 401, body: { error: { code: "InvalidSignature", message: err.message } } };
+    throw err;
+  }
+});
+
 // ---------------------------------------------------------------- party (PWA) surface: X-Party-Token
 route("GET", "/v1/party/escrows/:id", "party", async ({ principal, params }) => ({
   status: 200,
   body: await getEscrowGraph(actorOf(principal), params.id!),
 }));
+
+route("POST", "/v1/party/escrows/:id/checkout", "party", async ({ principal, params, body, idemKey }) => {
+  const p = principal as { userId: string; escrowId: string };
+  const [e] = await getDb().select({ payerId: escrows.payerId }).from(escrows).where(eq(escrows.id, p.escrowId));
+  if (e?.payerId !== p.userId) throw new ForbiddenError("Only the deposit payer can pay");
+  return { status: 201, body: await startCheckout(actorOf(principal), params.id!, body, idemKey!) };
+});
 
 route("POST", "/v1/party/escrows/:id/evidence", "party", async ({ principal, params, form }) =>
   uploadFromForm(actorOf(principal), params.id!, form, (principal as { userId: string }).userId),
@@ -195,7 +241,24 @@ function errorBody(err: AppError) {
   return { error: { code: err.code, message: err.message, details: err.details } };
 }
 
-export async function handleApiRequest(req: Request): Promise<Response> {
+/** Runs work after the response is sent. Next.js passes `after`; elsewhere it falls back to setImmediate. */
+export type Defer = (task: () => Promise<unknown>) => void;
+const defaultDefer: Defer = (task) => setImmediate(() => void task());
+
+function backgroundWork(defer: Defer) {
+  if (!envFlag("OUTBOX_INLINE_FLUSH", true)) return;
+  defer(async () => {
+    try {
+      await flushOutbox();
+      await maybeRunSweeps();
+    } catch (e) {
+      log.error("background.failed", { error: (e as Error).message });
+    }
+  });
+}
+
+export async function handleApiRequest(req: Request, opts: { defer?: Defer } = {}): Promise<Response> {
+  const defer = opts.defer ?? defaultDefer;
   const url = new URL(req.url);
   const method = req.method.toUpperCase();
   let matched: Route | undefined;
@@ -217,6 +280,13 @@ export async function handleApiRequest(req: Request): Promise<Response> {
   let principal: Principal | null = null;
   let idem: { scope: string; key: string } | null = null;
   try {
+    if (matched.auth === "webhook") {
+      // Authenticated by the provider's signature over the exact bytes; no API key or Idempotency-Key.
+      const raw = new Uint8Array(await req.arrayBuffer());
+      const result = await matched.handler({ req, params, principal: null, body: undefined, form: null, idemKey: null, url, raw });
+      if (result.status < 300) backgroundWork(defer);
+      return json(result.status, result.body);
+    }
     if (matched.auth === "party") principal = authenticateParty(req, params.id!);
     else if (matched.auth !== "none") {
       principal = await authenticateApiKey(req);
@@ -245,13 +315,11 @@ export async function handleApiRequest(req: Request): Promise<Response> {
       idem = { scope: principal?.scope ?? "anon", key };
     }
 
-    const result = await matched.handler({ req, params, principal, body, form, idemKey: idem?.key ?? null, url });
+    const result = await matched.handler({ req, params, principal, body, form, idemKey: idem?.key ?? null, url, raw: null });
     const snake = toSnake(result.body);
     if (idem) {
       await completeIdempotent(idem.scope, idem.key, { status: result.status, body: snake });
-      if (envFlag("OUTBOX_INLINE_FLUSH", true)) {
-        setImmediate(() => flushOutbox().catch((e) => log.error("outbox.inline_flush_failed", { error: (e as Error).message })));
-      }
+      backgroundWork(defer);
     }
     return json(result.status, snake);
   } catch (err) {

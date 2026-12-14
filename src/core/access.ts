@@ -32,3 +32,10 @@ export function verifyMediaSignature(evidenceId: string, exp: string | null, sig
   if (Number(exp) < Date.now() / 1000) return false;
   return safeEqual(signature, sig(`media:${evidenceId}:${exp}`));
 }
+
+/** Capability for one visitor's demo escrow (hub + mediator view). */
+export const demoToken = (escrowId: string): string => sig(`demo:${escrowId}`);
+
+export function verifyDemoToken(escrowId: string, token: string | null | undefined): boolean {
+  return !!token && safeEqual(token, demoToken(escrowId));
+}

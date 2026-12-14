@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 export default function OpsLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="ops">
+    <div className="ops" data-theme="light">
       <nav className="ops-top">
         <Link href="/ops">Kautions · Operator Console</Link>
         <span className="spacer" />

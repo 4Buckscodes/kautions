@@ -18,12 +18,53 @@ npm run dev                          # http://localhost:3000  (ops console: /ops
 No Docker? Point `DATABASE_URL` at any Postgres 16 and set `OBJECT_STORE=local` (evidence goes to `.data/objects`).
 
 ```bash
-npm test          # 50 tests against real Postgres (TEST_DATABASE_URL, default postgres://postgres@localhost:5432/kautions_test)
+npm test          # 89 tests against real Postgres (TEST_DATABASE_URL, default postgres://postgres@localhost:5432/kautions_test)
 npm run typecheck
 npm run demo      # 5-minute live demo (pauses for the PWA + ops steps)
 npm run demo -- --auto   # same flow fully scripted over the API
 npm run worker    # production background worker (timers + outbox); dev runs it in-process
 ```
+
+## Deploying: Vercel + Neon + Cloudflare R2
+
+- **Vercel** project `kautions`, functions in `lhr1` (London), Node 22. `npm run vercel-build` applies
+  migrations and seeds profiles before `next build` on production deploys (previews only with
+  `MIGRATE_ON_PREVIEW=true`; `SEED_DEMO_DATA=true` also seeds the demo tenant). Migrations use
+  `DATABASE_URL_UNPOOLED` and an advisory lock, so concurrent builds are safe.
+- **Neon** (Vercel Marketplace) provides `DATABASE_URL` (pooled, used by the app) and `DATABASE_URL_UNPOOLED`.
+- **Cloudflare R2** stores evidence through the S3 API: set `OBJECT_STORE=s3`, `S3_ENDPOINT`,
+  `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_REGION=auto`. Objects are written once
+  (`If-None-Match: *`) with a SHA-256 checksum; add an R2 bucket lock rule for WORM retention.
+- **Background work**: outbox delivery runs via Next.js `after()` once each API response is sent; timer
+  sweeps run from Vercel Cron (`/api/cron/sweeps`, authenticated with `CRON_SECRET`, daily in
+  `vercel.json` so it works on every plan; use `*/5 * * * *` on Pro) and opportunistically on traffic,
+  at most once a minute (advisory-locked).
+- `/ops` requires `OPS_BASIC_AUTH_USER` / `OPS_BASIC_AUTH_PASSWORD` in production.
+- Deployments are behind Vercel Authentication by default, so party links and the payment webhook only
+  work for logged-in team members until you add a custom domain or a protection exception.
+
+## Data retention
+
+A daily job (`/api/cron/retention`, Vercel Cron, `CRON_SECRET`) removes data once an escrow has closed
+(settled, fully refunded or cancelled) **and** all its payouts have settled:
+
+| Data | Removed | How |
+|---|---|---|
+| Photos and videos | 12 months after closing | File deleted from the object store; the row, slot, size and **SHA-256 fingerprint stay** as proof |
+| Personal details | 6 years after closing | Names, phones, emails and bank details anonymised once *all* of a user's escrows are past 6 years; claim text, mediator rationale and inspection notes replaced |
+| Money records | never | Ledger, transactions and the audit trail are kept (append-only) |
+| Delivered outbox rows / idempotency keys | 30 / 7 days | Deleted |
+
+- Defaults come from `RETENTION_EVIDENCE_MONTHS` / `RETENTION_PERSONAL_DATA_YEARS`; a profile can override
+  them with a `retention: { evidence_months, personal_data_years }` block. Staff accounts are never anonymised.
+- **Legal hold**: operators can place a hold on an escrow (reason required, `POST /v1/ops/escrows/:id/retention-hold`
+  or the Data retention card in `/ops`). Nothing is removed while it is on. A hold cannot be placed after
+  personal data has been removed.
+- The audit trail never contains free text, only digests (`rationale_sha256`, `custom_fields_sha256`), so it
+  stays permanently append-only and tamper-evident. Entries written before this change keep their original text.
+- A bucket lock rule on the evidence bucket blocks deletion: set its retention to 12 months or less. The
+  deploy build reports whether deletion works (`object store delete OK`).
+- The legal retention periods for your business are a question for a lawyer; the defaults are a starting point.
 
 ## The 5-minute demo (spec §8)
 
@@ -85,12 +126,37 @@ endpoints need `KAUTIONS_OPS_API_KEY`.
 | `POST /v1/escrows` · `GET /v1/escrows/:id` | tenant |
 | `POST /v1/escrows/:id/{fund,cancel,evidence,check-in,check-out,claims}` | tenant (`evidence` is multipart: `file`, `slot_key`, `sha256`, `uploader_id`, `captured_at`) |
 | `POST /v1/claims/:id/respond` | tenant |
-| `POST /v1/disputes/:id/adjudicate` · `GET /v1/ops/escrows` · `POST /v1/ops/sweeps` | operator |
+| `POST /v1/escrows/:id/checkout` | tenant (hosted checkout; also `/v1/party/escrows/:id/checkout` for the payer's link) |
+| `POST /v1/disputes/:id/adjudicate` · `GET /v1/ops/escrows` · `POST /v1/ops/sweeps` · `POST /v1/ops/transactions/:id/redispatch` | operator |
+| `POST /v1/webhooks/psp` | payment provider (signature-authenticated) |
 | `GET /v1/profiles/:id/:version` | tenant / operator |
 | `/v1/party/escrows/:id/...` | party link token (`X-Party-Token`), used by the PWA |
 
 Webhooks: `escrow.funded`, `checkin.recorded`, `checkout.recorded`, `claim.filed`, `claim.responded`,
 `dispute.opened`, `escrow.released`, signed `X-Signature: sha256=<hmac>`.
+
+## Payments: Paystack
+
+Set `PAYMENT_PROVIDER=paystack`, `PAYSTACK_SECRET_KEY=sk_test_...` (or `sk_live_...`) and `PAYSTACK_WEBHOOK_SECRET=whsec_...`. Then, in the Paystack dashboard:
+
+1. **Webhook URL** → `https://<your-host>/v1/webhooks/psp`. Requests are authenticated by HMAC-SHA512: the `Paystack-Signature` header (keyed with the `whsec_` webhook signing secret, timestamped, 5-minute replay window, several `v1` entries during secret rotation) or the legacy `x-paystack-signature` header (keyed with the secret key). Either one verifying is enough. Don't delete the secret key in the dashboard before `PAYSTACK_WEBHOOK_SECRET` is set, or webhooks will be rejected.
+2. **Transfers**: turn off OTP for transfers (otherwise API payouts come back as `otp` and are marked failed), and keep a Paystack balance to pay out from.
+3. Payer and holder users need `bank_code` + `account_number` for payouts (Paystack transfer recipients are created on first payout).
+
+How money moves:
+
+| Step | Paystack call | Settles when |
+|---|---|---|
+| Guest pays (hosted checkout) | `POST /v1/escrows/:id/checkout` or the **Pay** button in the guest app → `/transaction/initialize` | `charge.success` webhook |
+| Saved card | `POST /v1/escrows/:id/fund` with `pssp_token: "AUTH_..."` → `/transaction/charge_authorization` | immediately (`200`) or later (`202` + webhook) |
+| Payment made elsewhere on Kautions' Paystack account | `POST /v1/escrows/:id/fund` with `pssp_token: "<paystack reference>"` → `/transaction/verify` | immediately; must match the amount exactly and can fund only one escrow |
+| Refunds, partial releases, mediator payouts | outbox → `/transferrecipient` + `/transfer` | `transfer.success` / `transfer.failed` / `transfer.reversed` webhooks |
+
+Safety rules: every Paystack reference is derived deterministically from our idempotency key (`kt-<sha256>`), so retries never double-charge or double-pay. A provider reference can settle only one transaction (unique index). A charge whose amount differs from what was asked for is never applied (ops alert). A late payment on a superseded checkout is booked as a duplicate owed back to the payer, never a second funding. Failed or reversed payouts block `escrow.released` and show in `/ops` with a **Re-dispatch payout** button (a fresh Paystack reference per attempt). A reconciliation sweep re-checks anything pending for over 5 minutes in case a webhook was missed, and expires unpaid checkouts after an hour.
+
+With `PAYMENT_PROVIDER=mock`, the **Pay** button opens a local `/mock-checkout` page that simulates the same webhook path.
+
+The adapter was built against Paystack's published OpenAPI spec (PaystackOSS/openapi) and is tested against an in-memory fake of that API (`tests/fake-paystack.ts`). It has **not** been run against Paystack's live test mode yet.
 
 ## Deviations from the spec (and why)
 
@@ -109,9 +175,9 @@ Webhooks: `escrow.funded`, `checkin.recorded`, `checkout.recorded`, `claim.filed
 
 ## Not production-ready yet
 
-- Paystack/Monnify, Termii/WhatsApp and Dojah adapters (interfaces exist; only mocks are implemented).
-- PSP collection webhooks (funding is synchronous against the mock).
-- Final cash-out ledger leg (settlement clearing → bank) once a real PSP confirms transfers.
+- Termii/WhatsApp and Dojah adapters (interfaces exist; only mocks are implemented). Paystack is implemented but not yet exercised against live test mode.
+- Automatic refund of duplicate payments (flagged for ops; refund via the Paystack dashboard for now).
+- Final cash-out ledger leg (settlement clearing → bank) when a transfer settles.
 - Real operator identity: the console's mediator picker is a demo stand-in behind basic auth.
 - Party links don't expire; evidence media URLs expire after 15 minutes.
 - The S3/MinIO object store path is implemented but was not exercised in CI (tests use the local store).

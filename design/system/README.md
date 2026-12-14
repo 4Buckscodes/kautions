@@ -63,7 +63,7 @@ Kautions holds caution deposits between two parties who don't know each other, a
 
 ## Iconography and the mark
 
-- Use only the Kautions set in `Icon`: 24 icons on a 24px grid, 1.5 stroke, round caps and joins, drawn in the current text colour. Pair icons with words.
+- Use only the Kautions set in `Icon`: 26 icons on a 24px grid, 1.5 stroke, round caps and joins, drawn in the current text colour. Pair icons with words.
 - `seal` (a shield with a check) is the mark's own shape: reserve it for verified evidence and the verified link. `lock` means money held, `split` a partial release, `scale` mediation.
 - The mark is `assets/Logos/kautions-mark.svg`: a forest square with a paper shield and a gold check. Use the file as given; never redraw, recolour or outline it. Beside it, set "Kautions" in Geist 600.
 - No emoji anywhere in the product.
@@ -77,7 +77,7 @@ Kautions holds caution deposits between two parties who don't know each other, a
 - `SplitBar`: whenever held money is divided, and at the moment a claim is filed.
 - `EvidenceCompare`: check-in beside check-out for one area, on the stage.
 - `Timeline`: where an escrow is, and what happens next.
-- `Icon`: the 24-icon set.
+- `Icon`: the 26-icon set.
 - `AppBar`: the top of every screen, carrying the exact mark. `overlay` on photos, `console` for operators.
 - `Banner`: one condition that changes what the reader does next (offline, link check, breached SLA).
 - `Card`: one topic per card; `highlight` for the single item that needs the reader next.

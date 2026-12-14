@@ -4,7 +4,7 @@ import type { ReactNode, MouseEventHandler } from 'react';
 export type IconName =
   | 'seal' | 'lock' | 'split' | 'scale' | 'camera' | 'clock' | 'alert' | 'check' | 'close' | 'plus' | 'minus'
   | 'arrow-right' | 'chevron-right' | 'offline' | 'retake' | 'home' | 'user' | 'key' | 'file' | 'hash' | 'eye'
-  | 'message' | 'search' | 'globe';
+  | 'message' | 'search' | 'globe' | 'sun' | 'moon';
 
 export interface IconProps {
   /** One of the 24 names in the Kautions set. */

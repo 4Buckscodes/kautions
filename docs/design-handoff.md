@@ -18,7 +18,7 @@ The user may have edited either artifact on its page since then. Before any chan
 - `project/tokens.css`: compiled from tokens.json in the layout the type's `format.md` gives (line 1 `/* Kautions design system — generated from tokens.json */`). If you change tokens.json, regenerate tokens.css to match exactly.
 - All 76 text/background pairs pass WCAG contrast (4.5:1 text, 3:1 marks) in both themes. Re-check after any colour change.
 - `project/components/bundle.js` (plain `React.createElement`, React 18 UMD, no build), `bundle.css` (imports Geist from Google Fonts; logical properties for RTL), `index.d.ts` (props docs).
-- Components: Button, Badge, Icon (24 icons, one grid, 1.5 stroke), Money (integer minor units → `Intl`, any currency), Seal, SplitBar, EvidenceCompare, Timeline, AppBar (carries the exact mark), Banner, Card, Field, Tabs, Stepper, Slider, DataTable. Each has `components/<Name>/README.md` and `preview.html`; `components/Cover/preview.html` is the cover.
+- Components: Button, Badge, Icon (26 icons, one grid, 1.5 stroke), Money (integer minor units → `Intl`, any currency), Seal, SplitBar, EvidenceCompare, Timeline, AppBar (carries the exact mark), Banner, Card, Field, Tabs, Stepper, Slider, DataTable. Each has `components/<Name>/README.md` and `preview.html`; `components/Cover/preview.html` is the cover.
 - `project/README.md` is the brand book: principles, voice, colour, type, spacing, motion, imagery, icons, components, localisation, accessibility, loading.
 - Logo upload: `assets/Logos/kautions-mark.svg` (blob `ae04a1067de2f7e4e04b4aa8ab46cd42`).
 - Index `project/design-system.json`: write it LAST in any publish, re-read right before, update only `lastChange` and keys you touch.
@@ -31,16 +31,16 @@ The user may have edited either artifact on its page since then. Before any chan
 | B · The Host's Welcome | `Welcome.dc.html` | Exploration, keep. |
 | C · The Sealed Receipt | `Receipt.dc.html` | Exploration, keep. |
 | D · Guest first screen | `Guest.dc.html` | **Rebuilt on the system.** Checked in the real viewer: renders, no errors. |
-| D2 · Claim filed | `Split.dc.html` | **Rebuilt on the system.** Not yet checked in the viewer. |
-| E · Host check-in recorder | `Recorder.dc.html` | **Rebuilt on the system.** Not yet checked. Has an `offline` Tweak. |
-| F · Mediator review console | `Console.dc.html` | **Still the old styling. Rebuild next.** |
+| D2 · Claim filed | `Split.dc.html` | **Rebuilt on the system.** Root is 1640 (frame updated). Renders cleanly in a local harness; not yet checked in the viewer. |
+| E · Host check-in recorder | `Recorder.dc.html` | **Rebuilt on the system.** Root is 1840 (frame updated). Renders cleanly in a local harness; not yet checked in the viewer. Has an `offline` Tweak. |
+| F · Mediator review console | `Console.dc.html` | **Rebuilt on the system.** Light page with a sun/crescent toggle for dark, `expand: "fill"`, `$preview` 1440×1200, frame `h` 1200. Responsive from 1440 down to 390 (3-col → 2-col → stacked). Queue rows are selectable and drive the whole case view. All behaviours kept; renders cleanly in a local harness; not yet checked in the viewer. |
 
 The system is installed on the canvas: files copied to `project/ds/kautions/{tokens.json,tokens.css,components/bundle.css,components/bundle.js}` and a `designSystems` record in `project/canvas.json` (`namespace: "kautions"`, version `1797226040-8c9c`). Rebuilt artboards load, right after the `support.js` line: `ds/kautions/tokens.css`, `ds/kautions/components/bundle.css`, `ds/kautions/components/bundle.js`.
 
 ## Your tasks, in order
 
-1. **Fix frame heights in `project/canvas.json`.** The boards' `h` no longer match the rebuilt roots: `Split.dc.html` root is 1640 (index says 1440), `Recorder.dc.html` root is 1840 (index says 1760). Read the live index, change only those `h` values, keep everything else, and make sure no frame overlaps another on the canvas (Guest at x0/y1720 h2000; Split x470/y1720; note `n1` at x940/y1720 w300; Recorder x1320/y1720; Console x0/y3800 w1440). Move frames to free space if they now overlap.
-2. **Rebuild `Console.dc.html` on the system**, light theme (no `data-theme` wrapper, or `data-theme="light"`), as a PAGE (`expand: "fill"`, fluid root, `$preview` 1440 wide). Keep every behaviour of the current version: queue column, area tabs with the claimed area marked, check-in vs check-out evidence with seals and the pre-existing-defect note on the AC/TV area, host claim and guest response, case timeline, decision panel (SLA, Uphold / Split 50/50 / Dismiss presets, award slider, live split, decision code, rationale ≥ 10 chars, mediator select, ledger preview, confirm → settled state, reset). Map to components: `AppBar variant="console" product="Resolution"`, `Tabs`, `EvidenceCompare`, `Badge`, `Card`, `Timeline`, `Slider currency="NGN"`, `SplitBar left-tone="awarded" right-tone="returned"`, `Field multiline`, `DataTable` (money and badge columns), `Button`. The award must start undecided (the real app pre-fills "uphold", which nudges toward the host).
+1. ~~**Fix frame heights in `project/canvas.json`.**~~ **Done:** Split `h` 1440→1640, Recorder `h` 1760→1840; every other value untouched, no frames overlap (Console is `h` 1200 at x0/y3800).
+2. ~~**Rebuild `Console.dc.html` on the system**~~ **Done.** Light page, fluid root, `$preview` 1440×1200. Kept every behaviour: queue column, area tabs with the claimed area marked, check-in vs check-out evidence with seals and the pre-existing-defect note on the AC/TV area, host claim and guest response, case timeline, decision panel (SLA, Uphold / Split 50/50 / Dismiss presets, award slider, live split, decision code, rationale ≥ 10 chars, mediator select, ledger preview, confirm → settled state, reset). Award still starts undecided, with a "nothing chosen yet" banner and a disabled confirm. Uses `AppBar variant="console"`, `Tabs`, `EvidenceCompare`, `Badge`, `Card`, `Timeline`, `Slider currency="NGN"`, `SplitBar` (`awarded`/`returned`), `Field multiline`, `DataTable` (money + badge), `Button`. The mediator dropdown is a token-styled native `<select>` because the system has no `Select`.
 3. **Check how D2, E and F look** in the real viewer (the `anthropic-skills:artifact-emulator` skill: `emulator_type_files` → `type_files.py`, fetch `project/ds/` with `ds_files.py`, then `auto_look.py see --type-files … --project … --contract 0.2.47`; for one artboard, use a throwaway copy of the project whose `canvas.json` has `launch: {"view":"focused","file":"<board>"}`; `--click 'role=radio >> nth=0'` zooms to Fill). Fix real faults only.
 4. **Report to the user** with links to each board, and the open questions below.
 
@@ -61,7 +61,7 @@ Edit files under `project/`, re-render previews (a local harness works: `npm i r
 ## Decisions already made (don't relitigate)
 - Merged direction D = A's vault structure + B's photo/host card. A, B, C stay as explorations.
 - One family: Geist; Geist Mono only for hashes/IDs. Amounts in Geist with tabular figures (monospace money looked clunky).
-- Light theme for operators, dark for parties; evidence always on the dark stage.
+- Light theme is the operator default, dark for parties; evidence always on the dark stage. The console carries a sun/crescent toggle so both themes can be demoed in one board (asked for on 14 Dec).
 - Money always as integer minor units through `Money`/`formatMoney`.
 - "Silence never counts as yes" is a headline promise (it mirrors the repo's Silence Rule).
 - Guest copy changed from "You get a sealed copy" to "Each photo is sealed", because the app doesn't yet show guests their check-in photos.
@@ -70,7 +70,9 @@ Edit files under `project/`, re-render previews (a local harness works: `npm i r
 - Keycard count starts at 2 in the recorder mock-up; the real form starts empty. 1, 2 or empty?
 - The SMS link-check code (`K7·42Q`) and the live "47h 12m left" countdown are proposals; the app doesn't do either yet.
 - Should guests get access to the sealed check-in photos (a product feature, not just copy)?
-- Queue rows in the console are sample data.
+- Queue rows are sample data, but selecting one switches the whole case view (amounts, area, evidence hashes, timeline, SLA). Real queue wiring is still to come.
+- The system has no `Select`; the console's mediator picker is a token-styled native `<select>`. Add a proper component?
+- `Icon` grew from 24 to 26 names (`sun`, `moon`) for the console's theme toggle. The repo copy has them; the claude.ai system artifact does not yet.
 
 ## After the canvas: building it in the app (not started)
 Next.js 15 / React 19 app. Party PWA at `src/app/e/[id]/` (`page.tsx`, `inspect/recorder.tsx`, `respond/`, `claim-form.tsx`), ops console at `src/app/ops/` (`escrows/[id]/page.tsx`, `adjudication-form.tsx`), styles in `src/app/globals.css`, shared bits in `src/components/ui`. Plan: port `tokens.css` and the components to TSX under `src/components/kautions/`, replace `globals.css`, take labels from the profile lexicon (`profiles/short_stay_ng/1.0.0.json`), keep the offline evidence queue logic, add Storybook or a visual-regression check. Run `npm run typecheck` and `npm test`. Develop on branch `claude/zealous-tesla-pxnxv7`; don't open a PR unless the user asks.

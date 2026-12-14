@@ -1,16 +1,15 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { escrows, inspectionRecords, subjectsOfDeposit, tenants, transactions, users, type Escrow, type InspectionType } from "../db/schema";
 import { getDb, pgErrorCode, withTx } from "../db/client";
-import { InvalidStateTransitionError, NotFoundError, PaymentFailedError, ValidationError } from "../errors";
+import { InvalidStateTransitionError, NotFoundError, ValidationError } from "../errors";
 import { ProfileRegistry } from "../profiles/registry";
 import { validateCustomFields } from "../profiles/custom-fields";
 import type { ProfileConfig } from "../profiles/schema";
 import { computeCustodyFee } from "../fees";
-import { Postings, postEntries } from "../ledger/ledger";
 import { recordAuditLog } from "../audit/audit";
+import { canonicalJson, sha256Hex } from "../util/crypto";
 import { Outbox } from "../outbox/outbox";
-import { getAdapters } from "../adapters";
 import { attachToInspection } from "../evidence/service";
 import { assertActingUser, assertState, lockEscrow, transition, type Actor } from "./state-machine";
 import { Messages } from "./messages";
@@ -52,6 +51,8 @@ export async function createEscrow(actor: Extract<Actor, { kind: "tenant" }>, bo
 
   const feeKobo = computeCustodyFee(profile, input.amount_kobo);
   return withTx(async (tx) => {
+    const gone = await tx.select({ id: users.id }).from(users).where(and(inArray(users.id, [input.payer_id, input.holder_id]), isNotNull(users.anonymizedAt)));
+    if (gone.length) throw new ValidationError("A party's personal data has been removed under the retention policy; they must be registered again");
     const [row] = await tx
       .insert(escrows)
       .values({
@@ -91,102 +92,6 @@ export function feeBreakdown(profile: ProfileConfig, e: Escrow) {
     fee_kobo: e.feeKobo,
     total_payable_kobo: e.amountKobo + e.feeKobo,
   };
-}
-
-export const fundEscrowInput = z.object({
-  payment_method: z.string().max(32).optional(),
-  pssp_token: z.string().min(1).max(256),
-});
-
-/**
- * Collects deposit + custody fee. Three steps so no PSP call happens inside a DB transaction:
- * (1) reserve a PENDING COLLECTION row, (2) charge, (3) settle ledger + state atomically.
- */
-export async function fundEscrow(actor: Actor, escrowId: string, body: unknown, attemptKey: string) {
-  const input = parse(fundEscrowInput, body);
-  const reservation = await withTx(async (tx) => {
-    const escrow = await lockEscrow(tx, escrowId, actor);
-    assertState(escrow, "CREATED");
-    const inflight = await tx
-      .select()
-      .from(transactions)
-      .where(and(eq(transactions.escrowId, escrow.id), eq(transactions.txType, "COLLECTION"), eq(transactions.status, "PENDING")));
-    const key = `COLLECTION:${escrow.id}:${attemptKey}`.slice(0, 128);
-    const mine = inflight.find((t) => t.idempotencyKey === key);
-    if (inflight.length && !mine) throw new InvalidStateTransitionError("A payment for this escrow is already in progress");
-    const t =
-      mine ??
-      (
-        await tx
-          .insert(transactions)
-          .values({
-            escrowId: escrow.id,
-            txType: "COLLECTION",
-            amountKobo: escrow.amountKobo + escrow.feeKobo,
-            recipientId: null,
-            idempotencyKey: key,
-            status: "PENDING",
-          })
-          .returning()
-      )[0]!;
-    return { escrow, t };
-  });
-
-  const { escrow, t } = reservation;
-  const charge = await getAdapters().payment.charge({
-    amountKobo: t.amountKobo,
-    currency: escrow.currency,
-    token: input.pssp_token,
-    reference: t.idempotencyKey,
-    payerId: escrow.payerId,
-  });
-
-  return withTx(async (tx) => {
-    const locked = await lockEscrow(tx, escrowId, actor);
-    if (charge.status !== "SUCCESS") {
-      await tx
-        .update(transactions)
-        .set({ status: "FAILED", psspTxRef: charge.providerRef, failureReason: charge.failureReason ?? "declined", updatedAt: new Date() })
-        .where(eq(transactions.id, t.id));
-      await recordAuditLog(tx, {
-        escrowId: locked.id,
-        actorId: null,
-        action: "FUNDING_FAILED",
-        prevState: locked.state,
-        newState: locked.state,
-        payload: { reason: charge.failureReason ?? "declined", reference: t.idempotencyKey },
-      });
-      return { failed: charge.failureReason ?? "declined" } as const;
-    }
-    assertState(locked, "CREATED");
-    const profile = await ProfileRegistry.load(locked.profileId, locked.profileVersion, tx);
-    await tx
-      .update(transactions)
-      .set({ status: "SUCCESS", psspTxRef: charge.providerRef, updatedAt: new Date() })
-      .where(eq(transactions.id, t.id));
-    await postEntries(tx, t.id, t.txType, Postings.collection(locked.amountKobo, locked.feeKobo), locked.currency);
-    const updated = await transition(tx, locked, "FUNDED", { heldBalanceKobo: locked.amountKobo, psspRef: charge.providerRef });
-    await recordAuditLog(tx, {
-      escrowId: locked.id,
-      actorId: locked.payerId,
-      action: "ESCROW_FUNDED",
-      prevState: locked.state,
-      newState: "FUNDED",
-      payload: { transaction_id: t.id, collected_kobo: t.amountKobo, pssp_ref: charge.providerRef },
-    });
-    await Outbox.webhook(tx, updated, "escrow.funded", {
-      escrow_id: updated.id,
-      amount_kobo: updated.amountKobo,
-      fee_kobo: updated.feeKobo,
-      collected_kobo: t.amountKobo,
-      pssp_ref: charge.providerRef,
-    });
-    await Outbox.sms(tx, updated, updated.payerId, "escrow.funded", Messages.funded(profile, updated.amountKobo, updated.feeKobo));
-    return { escrow: updated, transaction_id: t.id } as const;
-  }).then((r) => {
-    if ("failed" in r) throw new PaymentFailedError(`Payment declined: ${r.failed}`);
-    return r;
-  });
 }
 
 export async function cancelEscrow(actor: Actor, escrowId: string) {
@@ -278,7 +183,7 @@ export async function recordInspection(actor: Actor, escrowId: string, type: Ins
       action: opening ? "CHECK_IN_RECORDED" : "CHECK_OUT_RECORDED",
       prevState: escrow.state,
       newState: updated.state,
-      payload: { inspection_id: inspection!.id, client_ts: clientTs.toISOString(), evidence: evidenceSummary, custom_fields: customFields },
+      payload: { inspection_id: inspection!.id, client_ts: clientTs.toISOString(), evidence: evidenceSummary, custom_fields_sha256: sha256Hex(canonicalJson(customFields)) },
     });
     return { escrow: updated, inspection: inspection! };
   });

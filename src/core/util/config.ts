@@ -18,8 +18,21 @@ export function secret(name: keyof typeof DEV_DEFAULTS): string {
   return DEV_DEFAULTS[name]!;
 }
 
-export const appBaseUrl = (): string => (process.env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+/** Public base URL for links in SMS and emails. On Vercel, falls back to the production domain. */
+export const appBaseUrl = (): string => {
+  const explicit = process.env.APP_BASE_URL;
+  if (explicit) return explicit.replace(/\/$/, "");
+  const domain = process.env.VERCEL_ENV === "production" ? process.env.VERCEL_PROJECT_PRODUCTION_URL : process.env.VERCEL_URL;
+  return domain ? `https://${domain}` : "http://localhost:3000";
+};
 export const envFlag = (name: string, dflt: boolean): boolean => {
   const v = process.env[name];
   return v === undefined ? dflt : v === "true" || v === "1";
 };
+
+/** Public demo mode: self-serve demo escrows, sample evidence, mock checkout in production. */
+export const demoMode = (): boolean => process.env.DEMO_MODE === "true";
+
+/** The mock payment UI may be used outside development only when explicitly allowed. */
+export const mockPaymentsAllowed = (): boolean =>
+  process.env.NODE_ENV !== "production" || process.env.ALLOW_MOCK_PAYMENTS === "true";

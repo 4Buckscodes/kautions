@@ -17,6 +17,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Not found", { status: 404 });
   const [item] = await getDb().select().from(evidenceItems).where(eq(evidenceItems.id, id));
   if (!item) return new Response("Not found", { status: 404 });
+  if (item.purgedAt) return new Response("This file was removed under the retention policy (its SHA-256 fingerprint is kept).", { status: 410 });
   const obj = await getObjectStore().get(item.mediaUrl);
   if (!obj) return new Response("Object missing from store", { status: 410 });
   return new Response(Buffer.from(obj.bytes), {

@@ -24,7 +24,13 @@ export default async function RespondPage({ params, searchParams }: { params: Pr
   const canRespond = role === "payer" && claim.state === "FILED" && escrow.state === "CLAIM_PENDING_RESPONSE";
   const released = graph.transactions.filter((tx) => tx.txType === "PARTIAL_RELEASE").reduce((s, tx) => s + tx.amountKobo, 0);
   const media = (e: (typeof ev)[number]) =>
-    e.content_type.startsWith("video/") ? <video src={e.url} controls preload="metadata" /> : <img src={e.url} alt={e.slot_key} loading="lazy" />;
+    e.purged || !e.url ? (
+      <div className="empty-media">Removed after retention period</div>
+    ) : e.content_type.startsWith("video/") ? (
+      <video src={e.url} controls preload="metadata" />
+    ) : (
+      <img src={e.url} alt={e.slot_key} loading="lazy" />
+    );
 
   return (
     <PartyShell title="Claim on your deposit" sub={`Filed by the ${lx.deposit_holder} · ${fmtDate(claim.createdAt)}`}>
@@ -86,7 +92,7 @@ export default async function RespondPage({ params, searchParams }: { params: Pr
             <div className="compare">
               {claimEv.map((e) => (
                 <figure key={e.id}>
-                  {e.content_type === "application/pdf" ? <a href={e.url}>Open PDF</a> : media(e)}
+                  {e.content_type === "application/pdf" && e.url ? <a href={e.url}>Open PDF</a> : media(e)}
                   <figcaption>{label(e.slot_key)}</figcaption>
                 </figure>
               ))}

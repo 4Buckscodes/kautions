@@ -18,6 +18,7 @@ export default defineConfig({
       KAUTIONS_OPS_API_KEY: "kt_ops_test_key",
       DEMO_TENANT_API_KEY: "kt_test_demo_tenant_key",
       LOG_LEVEL: "silent",
+      CRON_SECRET: "test-cron-secret-0123456789",
     },
   },
 });

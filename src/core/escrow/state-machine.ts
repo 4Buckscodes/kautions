@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { escrows, type Escrow, type EscrowState } from "../db/schema";
+import { escrows, TERMINAL_STATES, type Escrow, type EscrowState } from "../db/schema";
 import type { Tx } from "../db/client";
 import { ForbiddenError, InvalidStateTransitionError, NotFoundError } from "../errors";
 
@@ -76,7 +76,7 @@ export async function transition(
   assertTransition(escrow.state, to);
   const [row] = await tx
     .update(escrows)
-    .set({ ...patch, state: to, updatedAt: new Date() })
+    .set({ ...patch, state: to, updatedAt: new Date(), ...(TERMINAL_STATES.includes(to) ? { closedAt: new Date() } : {}) })
     .where(eq(escrows.id, escrow.id))
     .returning();
   return row!;
