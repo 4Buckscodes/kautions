@@ -17,8 +17,8 @@ export function verifyPartyToken(escrowId: string, token: string | null | undefi
   return safeEqual(token.slice(dot + 1), sig(`party:${escrowId}:${userId}`)) ? userId : null;
 }
 
-export function partyLink(escrowId: string, userId: string, path = ""): string {
-  return `${appBaseUrl()}/e/${escrowId}${path}?t=${encodeURIComponent(partyToken(escrowId, userId))}`;
+export function partyLink(escrowId: string, userId: string, path = "", origin?: string): string {
+  return `${appBaseUrl(origin)}/e/${escrowId}${path}?t=${encodeURIComponent(partyToken(escrowId, userId))}`;
 }
 
 /** Relative, expiring URL for one evidence object (the "pre-signed GET"). */

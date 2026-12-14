@@ -24,7 +24,9 @@ describe("Layer A purity", () => {
       fs.readFileSync(f, "utf8")
         .split("\n")
         .forEach((line, i) => {
-          for (const re of forbidden) if (re.test(line)) hits.push(`${f}:${i + 1}: ${line.trim()}`);
+          // The HTTP "Host" header and URL.host are web plumbing, not shortlet vocabulary.
+          const plumbing = line.replace(/x-forwarded-host|get\("host"\)|\burl\.host\b/g, "");
+          for (const re of forbidden) if (re.test(plumbing)) hits.push(`${f}:${i + 1}: ${line.trim()}`);
         });
     }
     expect(hits).toEqual([]);

@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/core/db/client";
@@ -29,7 +30,12 @@ export default async function MockCheckout({ params, searchParams }: { params: P
   const { callback } = await searchParams;
   if (!mockPaymentsAllowed() || getAdapters().payment.name !== "mock") notFound();
   const pending = await pendingCollection(ref);
-  const back = callback && callback.startsWith(`${appBaseUrl()}/`) ? callback : "/";
+  // Return only to this app: the configured base URL or the domain this page was served from.
+  const h = await headers();
+  const host = h.get("x-forwarded-host")?.split(",")[0]?.trim() || h.get("host") || "";
+  const proto = h.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  const own = [appBaseUrl(`${proto}://${host}`), `${proto}://${host}`];
+  const back = callback && own.some((o) => callback.startsWith(`${o}/`)) ? callback : "/";
 
   async function complete(formData: FormData) {
     "use server";
