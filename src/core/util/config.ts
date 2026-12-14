@@ -29,3 +29,10 @@ export const envFlag = (name: string, dflt: boolean): boolean => {
   const v = process.env[name];
   return v === undefined ? dflt : v === "true" || v === "1";
 };
+
+/** Public demo mode: self-serve demo escrows, sample evidence, mock checkout in production. */
+export const demoMode = (): boolean => process.env.DEMO_MODE === "true";
+
+/** The mock payment UI may be used outside development only when explicitly allowed. */
+export const mockPaymentsAllowed = (): boolean =>
+  process.env.NODE_ENV !== "production" || process.env.ALLOW_MOCK_PAYMENTS === "true";

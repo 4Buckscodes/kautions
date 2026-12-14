@@ -16,7 +16,48 @@ type Props = {
   offlineEnabled: boolean;
   ready: boolean;
   currentState: string;
+  /** Public demo: offer generated sample photos for visitors without real ones. */
+  sampleFill?: boolean;
 };
+
+const SAMPLE_TONES: Record<string, string> = {
+  living_room: "#c4b496",
+  bedrooms: "#96aac4",
+  bathrooms: "#b4d2dc",
+  kitchen_appliances: "#c8c8c8",
+  ac_tv_electronics: "#282c34",
+};
+
+/** Draws a labelled sample photo; at check-out the electronics shot shows a cracked screen. */
+function samplePhoto(slot: string, phase: string): Promise<File> {
+  const c = document.createElement("canvas");
+  c.width = 640;
+  c.height = 480;
+  const g = c.getContext("2d")!;
+  g.fillStyle = SAMPLE_TONES[slot] ?? "#bbbbbb";
+  g.fillRect(0, 0, 640, 480);
+  g.fillStyle = "rgba(255,255,255,0.85)";
+  g.fillRect(0, 400, 640, 80);
+  g.fillStyle = "#14201b";
+  g.font = "bold 28px system-ui, sans-serif";
+  g.fillText(`${label(slot)} · ${phase === "CHECK_IN" ? "Check-In" : "Check-Out"} (sample)`, 24, 450);
+  if (slot === "ac_tv_electronics") {
+    g.fillStyle = "#0b0d10";
+    g.fillRect(120, 70, 400, 240);
+    if (phase === "CHECK_OUT") {
+      g.strokeStyle = "#e5e7eb";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(180, 90);
+      g.lineTo(300, 190);
+      g.lineTo(260, 250);
+      g.moveTo(300, 190);
+      g.lineTo(470, 280);
+      g.stroke();
+    }
+  }
+  return new Promise((resolve) => c.toBlob((b) => resolve(new File([b!], `${slot}.png`, { type: "image/png" })), "image/png"));
+}
 
 const label = (s: string) => s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -101,6 +142,19 @@ export function Recorder(p: Props) {
     requestSync().then(refresh);
   }
 
+  async function fillSamples() {
+    setError(null);
+    for (const slot of p.slots) {
+      if (bySlot.get(slot)) continue;
+      await enqueueEvidence({ escrowId: p.escrowId, token: p.token, phase: p.phase, slotKey: slot, file: await samplePhoto(slot, p.phase) });
+    }
+    if (p.phase === "CHECK_IN" && Object.keys(p.customFields).length) {
+      setFields((f) => ({ ...f, keycard_count: f.keycard_count || "2", pre_existing_defects: f.pre_existing_defects || "Minor edge scratch on TV bezel (bottom-left)" }));
+    }
+    await refresh();
+    requestSync().then(refresh);
+  }
+
   async function submit() {
     setBusy(true);
     setError(null);
@@ -136,6 +190,11 @@ export function Recorder(p: Props) {
         <div className="net net-offline">
           Offline: captures are hashed and saved on this phone{p.offlineEnabled ? " and will upload automatically" : ""}.
         </div>
+      )}
+      {p.sampleFill && p.slots.some((slot) => !bySlot.get(slot)) && (
+        <button className="btn btn-secondary" onClick={fillSamples}>
+          Fill with sample photos (demo)
+        </button>
       )}
       <section className="card">
         <h2>Photos or short videos of each area</h2>

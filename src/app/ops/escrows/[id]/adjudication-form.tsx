@@ -1,11 +1,19 @@
 "use client";
 import { useState, useTransition } from "react";
-import { adjudicateAction } from "../../actions";
+import type { ActionResult } from "../../actions";
 
 type Op = { id: string; fullName: string; role: string };
+export type AdjudicationInput = {
+  mediator_id: string;
+  decision: string;
+  awarded_holder_kobo: number;
+  refunded_payer_kobo: number;
+  rationale: string;
+};
+
 type Props = {
-  disputeId: string;
-  escrowId: string;
+  /** Server action that settles this dispute (bound to the dispute on the server). */
+  submit: (input: AdjudicationInput) => Promise<ActionResult>;
   heldKobo: number;
   currency: string;
   holderLabel: string;
@@ -82,7 +90,7 @@ export function AdjudicationForm(p: Props) {
         onClick={() =>
           start(async () =>
             setMsg(
-              await adjudicateAction(p.disputeId, p.escrowId, {
+              await p.submit({
                 mediator_id: mediator,
                 decision,
                 awarded_holder_kobo: holderKobo,
