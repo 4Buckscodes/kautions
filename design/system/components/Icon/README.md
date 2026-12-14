@@ -1,6 +1,6 @@
 # Icon
 
-Icon draws one of the 24 Kautions icons on a 24px grid with a 1.5 stroke, in the current text colour.
+Icon draws one of the 26 Kautions icons on a 24px grid with a 1.5 stroke, in the current text colour.
 
 **You provide:** `name`, optionally `size` (default 20), `strokeWidth`, and `label` when the icon stands alone and means something.
 
