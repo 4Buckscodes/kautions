@@ -158,11 +158,25 @@ export class LocalObjectStore implements IObjectStore {
   }
 }
 
+/** The production evidence bucket. Preview deployments must never use it. */
+export const PRODUCTION_BUCKET = "kautions-evidence";
+
+/** Picks the bucket name, refusing the production bucket on preview deployments. */
+export function resolveBucket(env: Record<string, string | undefined> = process.env): string {
+  const bucket = env.S3_BUCKET ?? PRODUCTION_BUCKET;
+  if (env.VERCEL_ENV === "preview" && bucket === PRODUCTION_BUCKET) {
+    throw new Error(
+      `Preview deployments must not use the production evidence bucket (${PRODUCTION_BUCKET}). Set S3_BUCKET to a separate preview bucket for the Preview environment.`,
+    );
+  }
+  return bucket;
+}
+
 const g = globalThis as unknown as { __kautionsStore?: IObjectStore };
 export function getObjectStore(): IObjectStore {
   if (g.__kautionsStore) return g.__kautionsStore;
   const kind = process.env.OBJECT_STORE ?? "local";
-  if (kind === "s3") g.__kautionsStore = new S3ObjectStore(process.env.S3_BUCKET ?? "kautions-evidence");
+  if (kind === "s3") g.__kautionsStore = new S3ObjectStore(resolveBucket());
   else if (kind === "local") {
     if (process.env.NODE_ENV === "production") throw new Error("OBJECT_STORE=local is not allowed in production");
     g.__kautionsStore = new LocalObjectStore(process.env.OBJECT_STORE_LOCAL_DIR ?? ".data/objects");

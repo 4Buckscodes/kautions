@@ -5,6 +5,7 @@ import { listOpsEscrows } from "@/core/escrow/queries";
 import { ProfileRegistry } from "@/core/profiles/registry";
 import { ESCROW_STATES } from "@/core/db/schema";
 import { Badge, fmt, StateBadge } from "@/components/ui";
+import { JobsCard } from "./jobs-card";
 import { RunSweepsButton } from "./run-sweeps";
 import { requireOpsPrincipal } from "./auth";
 
@@ -36,6 +37,8 @@ export default async function OpsQueue({ searchParams }: { searchParams: Promise
         </div>
         <RunSweepsButton />
       </div>
+
+      <JobsCard />
 
       <form className="filters card" method="get">
         <label>

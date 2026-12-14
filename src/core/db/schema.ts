@@ -4,6 +4,7 @@ import {
   bigint,
   bigserial,
   boolean,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -275,3 +276,22 @@ export const outboxEvents = pgTable("outbox_events", {
   createdAt: ts("created_at").notNull().defaultNow(),
   processedAt: ts("processed_at"),
 });
+
+export type JobRunStatus = "RUNNING" | "SUCCESS" | "FAILED";
+export type JobRunTrigger = "cron" | "manual";
+/** One execution of a scheduled job (see core/jobs/runs.ts). */
+export const jobRuns = pgTable(
+  "job_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    jobName: varchar("job_name", { length: 64 }).notNull(),
+    trigger: varchar("trigger", { length: 16 }).$type<JobRunTrigger>().notNull().default("cron"),
+    startedAt: ts("started_at").notNull().defaultNow(),
+    finishedAt: ts("finished_at"),
+    status: varchar("status", { length: 16 }).$type<JobRunStatus>().notNull().default("RUNNING"),
+    summaryJson: jsonb("summary_json").$type<Record<string, unknown>>().notNull().default({}),
+    error: text("error"),
+  },
+  (t) => [index("idx_job_runs_job_started").on(t.jobName, t.startedAt.desc())],
+);
+export type JobRun = typeof jobRuns.$inferSelect;

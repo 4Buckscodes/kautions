@@ -53,7 +53,7 @@ export default async function DemoHub({ params, searchParams }: { params: Promis
   ] as const;
 
   return (
-    <div className="app" data-theme="light" style={{ maxWidth: 640 }}>
+    <div className="app demo-hub" data-theme="light" style={{ maxWidth: 640 }}>
       <DemoBanner />
       <header className="app-header">
         <div className="brand">
