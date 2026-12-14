@@ -21,6 +21,11 @@ export async function middleware(req: NextRequest) {
     production: process.env.NODE_ENV === "production",
   });
   if (decision === "allow") return NextResponse.next();
+  if (decision === "probe-disabled") {
+    // Production with no legacy credentials: 503 (console disabled) unless operator accounts exist.
+    const probe = await fetch(new URL("/ops/availability", req.nextUrl.origin), { cache: "no-store", signal: AbortSignal.timeout(3000) }).catch(() => null);
+    if (probe?.status === 503) return new NextResponse("Operator console disabled: no operator account exists yet (see README, Operator accounts)", { status: 503 });
+  }
   const login = req.nextUrl.clone();
   login.pathname = "/ops/login";
   login.search = req.method === "GET" ? `?next=${encodeURIComponent(req.nextUrl.pathname + req.nextUrl.search)}` : "";

@@ -3,7 +3,7 @@
 // which every /ops page and server action calls and which DOES consult the database.
 
 /** Pages that must stay reachable without being signed in. */
-export const OPS_PUBLIC_PATHS = ["/ops/login", "/ops/legacy-login"];
+export const OPS_PUBLIC_PATHS = ["/ops/login", "/ops/legacy-login", "/ops/availability"];
 
 export type OpsAccessInput = {
   pathname: string;
@@ -15,7 +15,12 @@ export type OpsAccessInput = {
   basicValid: boolean;
   production: boolean;
 };
-export type OpsAccessDecision = "allow" | "redirect-login";
+/**
+ * "probe-disabled": production, nothing configured and no session. The middleware cannot tell whether
+ * operator accounts exist (no database on the Edge), so it asks /ops/availability, which answers 503
+ * when the console is disabled (no operator password and no legacy credentials) and 204 otherwise.
+ */
+export type OpsAccessDecision = "allow" | "redirect-login" | "probe-disabled";
 
 /**
  * "allow" only means "let the request reach the server code, which re-checks against the database":
@@ -29,6 +34,7 @@ export function decideOpsAccess(i: OpsAccessInput): OpsAccessDecision {
   if (i.sessionValid) return "allow";
   if (i.basicConfigured && i.basicValid) return "allow";
   if (!i.basicConfigured && !i.production) return "allow";
+  if (!i.basicConfigured && i.production) return "probe-disabled";
   return "redirect-login";
 }
 

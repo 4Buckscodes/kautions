@@ -88,10 +88,11 @@ describe("middleware decision (pure)", () => {
     expect(decideOpsAccess({ ...base, pathname: "/ops/login" })).toBe("allow");
     expect(decideOpsAccess({ ...base, pathname: "/ops/login/" })).toBe("allow");
     expect(decideOpsAccess({ ...base, pathname: "/ops/legacy-login" })).toBe("allow");
-    expect(decideOpsAccess({ ...base, pathname: "/ops/loginx" })).toBe("redirect-login");
+    expect(decideOpsAccess({ ...base, pathname: "/ops/loginx" })).toBe("probe-disabled");
   });
   it("requires a valid session otherwise", () => {
-    expect(decideOpsAccess({ ...base, pathname: "/ops/escrows/1" })).toBe("redirect-login");
+    expect(decideOpsAccess({ ...base, pathname: "/ops/escrows/1" })).toBe("probe-disabled");
+    expect(decideOpsAccess({ ...base, pathname: "/ops/escrows/1", basicConfigured: true })).toBe("redirect-login");
     expect(decideOpsAccess({ ...base, pathname: "/ops/escrows/1", sessionValid: true })).toBe("allow");
   });
   it("accepts basic auth only while it is configured and correct (the server then re-checks the mode)", () => {
@@ -99,7 +100,8 @@ describe("middleware decision (pure)", () => {
     expect(decideOpsAccess({ ...base, basicConfigured: true, basicValid: false })).toBe("redirect-login");
   });
   it("stays closed in production with nothing configured and open only in development", () => {
-    expect(decideOpsAccess({ ...base })).toBe("redirect-login");
+    expect(decideOpsAccess({ ...base })).toBe("probe-disabled"); // middleware asks /ops/availability: 503 when no operator exists
+    expect(decideOpsAccess({ ...base, sessionValid: true })).toBe("allow");
     expect(decideOpsAccess({ ...base, production: false })).toBe("allow");
     expect(decideOpsAccess({ ...base, production: false, basicConfigured: true })).toBe("redirect-login");
   });
@@ -245,6 +247,17 @@ describe("console mode and legacy fallback", () => {
     } finally {
       env.NODE_ENV = prev;
     }
+    // the Edge middleware's probe: 503 while disabled, 204 once an operator account exists
+    const { GET: availability } = await import("@/app/ops/availability/route");
+    env.NODE_ENV = "production";
+    try {
+      expect((await availability()).status).toBe(503);
+      await createOperator({ email: "grace@kautions.test", fullName: "Grace Eze", role: "ADMIN", password: PW });
+      expect((await availability()).status).toBe(204);
+    } finally {
+      env.NODE_ENV = prev;
+    }
+    await resetDatabase();
     // once accounts exist the console is never "open", even in development
     await createOperator({ email: "ada@kautions.test", fullName: "Ada Obi", role: "ADMIN", password: PW });
     expect(await resolveOpsPrincipal({})).toBeNull();
@@ -332,6 +345,9 @@ describe("bootstrap", () => {
     expect(await bootstrapAdmin("owner@kautions.test", "short")).toBe("skipped_invalid");
     expect(await bootstrapAdmin("not-an-email", BOOT)).toBe("skipped_invalid");
     expect(await bootstrapAdmin("holder.demo@example.com", BOOT)).toBe("skipped_invalid");
+    // an existing passwordless operator (the seeded demo mediators) is never adopted either
+    const [demoOp] = await db().select().from(users).where(eq(users.role, "OPERATOR"));
+    if (demoOp) expect(await bootstrapAdmin(demoOp.email, BOOT)).toBe("skipped_invalid");
     expect(await anyOperatorHasPassword()).toBe(false);
   });
 });

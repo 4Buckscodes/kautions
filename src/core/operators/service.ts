@@ -129,24 +129,22 @@ export async function bootstrapAdmin(email: string, password: string): Promise<"
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('kautions.ops.bootstrap'))`);
     const have = await tx.select({ id: users.id }).from(users).where(isNotNull(users.passwordHash)).limit(1);
     if (have.length > 0) return "skipped_has_operators";
-    const [existing] = await tx.select().from(users).where(sql`lower(${users.email}) = ${clean}`);
-    if (existing && !isOperatorRole(existing.role)) {
-      log.warn("ops.bootstrap.invalid", { reason: "email belongs to a non-operator account" });
+    // Never adopt an existing account (it could be a seeded demo mediator or a customer): the bootstrap
+    // admin is always a brand-new row.
+    const [existing] = await tx.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${clean}`);
+    if (existing) {
+      log.warn("ops.bootstrap.invalid", { reason: "email already belongs to an existing account" });
       return "skipped_invalid";
     }
-    if (existing) {
-      await tx.update(users).set({ role: "ADMIN", passwordHash, passwordSetAt: new Date() }).where(and(eq(users.id, existing.id), sql`${users.passwordHash} IS NULL`));
-    } else {
-      await tx.insert(users).values({
-        email: clean,
-        fullName: "Operations admin",
-        role: "ADMIN",
-        phone: `ops:${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`,
-        kycTier: 2,
-        passwordHash,
-        passwordSetAt: new Date(),
-      });
-    }
+    await tx.insert(users).values({
+      email: clean,
+      fullName: "Operations admin",
+      role: "ADMIN",
+      phone: `ops:${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`,
+      kycTier: 2,
+      passwordHash,
+      passwordSetAt: new Date(),
+    });
     log.info("ops.bootstrap.created", { email_fp: emailFingerprint(clean) });
     return "created";
   });
