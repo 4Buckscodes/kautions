@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="480" viewBox="0 0 1400 480" role="img" aria-labelledby="title desc">
+<title id="title">Kautions horizontal logo</title><desc id="desc">Geometric K symbol and bold uppercase Kautions wordmark.</desc>
+<g transform="translate(0 0) scale(.94)">
+<rect x="104" y="42" width="126" height="396" rx="18" fill="#071D34"/>
+<path d="M192 213L337 42H465L268 254L224 293Z" fill="#00B8AE"/><path d="M192 267L224 226L268 265L465 438H337Z" fill="#00B8AE"/>
+<path d="M67 204C125 204 151 247 206 289C224 303 242 303 260 286C288 260 306 223 347 223C372 223 389 241 412 241" fill="none" stroke="#FFFFFF" stroke-width="27"/>
+<path d="M67 276C125 276 151 233 206 191C224 177 242 177 260 194C288 220 306 257 347 257C372 257 389 239 412 239" fill="none" stroke="#FFFFFF" stroke-width="27"/>
+<circle cx="70" cy="240" r="41" fill="#071D34"/><circle cx="410" cy="240" r="41" fill="#00B8AE"/>
+<rect x="211" y="211" width="58" height="58" rx="8" transform="rotate(45 240 240)" fill="#00B8AE"/>
+</g>
+<text x="500" y="322" fill="#071D34" font-family="Arial, Helvetica, sans-serif" font-size="150" font-weight="800" letter-spacing="-4">KAUTIONS</text>
+<path d="M686 270L708 270L697 297Z" fill="#00B8AE"/>
+</svg>

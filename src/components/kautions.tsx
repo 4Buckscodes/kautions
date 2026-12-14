@@ -60,15 +60,9 @@ export function Icon({ name, size = 20, strokeWidth = 1.5, label, className }: {
   );
 }
 
-/** The Kautions mark, exact from public/icon.svg. Its colours never change with the theme. */
+/** The Kautions geometric K app mark. Its colours remain fixed across themes. */
 export function Mark({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className="k-mark">
-      <rect width="64" height="64" rx="14" fill="#0b5d3b" />
-      <path d="M32 12l16 6v12c0 11-7 19-16 22-9-3-16-11-16-22V18z" fill="none" stroke="#f6f4ef" strokeWidth="4" strokeLinejoin="round" />
-      <path d="M25 32l5 5 10-11" fill="none" stroke="#f2c14e" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  return <img src="/icon.svg" width={size} height={size} alt="" aria-hidden="true" className="k-mark" />;
 }
 
 /** Minor units in, the currency's own decimals and the locale's format out; `.00` hidden on whole amounts. */

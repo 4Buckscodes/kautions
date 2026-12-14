@@ -1,17 +1,18 @@
 /* Kautions design system — generated from tokens.json */
 :root, [data-theme="light"] {
-  --forest: #0b5d3b;
+  --forest: #071D34;
+  --teal: #00B8AE;
   --gold: #f2c14e;
-  --paper: #f6f4ef;
+  --paper: #F4F8FA;
   --mint: #8fe0bf;
-  --night: #0c1512;
+  --night: #061426;
   --ground: var(--paper);
   --surface: #ffffff;
-  --surface-sunken: #e9ece6;
-  --line: #e1e5df;
-  --line-strong: #7b8a82;
-  --ink: #0c1512;
-  --ink-muted: #4f5f58;
+  --surface-sunken: #E9F0F5;
+  --line: #DDE7EE;
+  --line-strong: #72899A;
+  --ink: #071D34;
+  --ink-muted: #455B70;
   --action: var(--forest);
   --on-action: #ffffff;
   --positive: #0a6b5c;
@@ -24,26 +25,26 @@
   --fill-held: #8a6410;
   --fill-awarded: var(--forest);
   --stage: var(--night);
-  --stage-raised: #1b2a24;
-  --stage-line: #263a31;
-  --on-stage: #eaf1ed;
-  --stage-muted: #8fa499;
+  --stage-raised: #102A3C;
+  --stage-line: #1E3A50;
+  --on-stage: #F4F8FA;
+  --stage-muted: #A8BBC9;
   --stage-positive: var(--mint);
   --stage-caution: var(--gold);
   --stage-danger: #ff9e8f;
   --seal: var(--positive);
-  --shadow-raised: 0 1px 2px rgba(12, 21, 18, 0.06), 0 8px 24px rgba(12, 21, 18, 0.08);
-  --shadow-overlay: 0 12px 40px rgba(12, 21, 18, 0.18);
+  --shadow-raised: 0 1px 2px rgba(7, 29, 52, 0.06), 0 8px 24px rgba(7, 29, 52, 0.08);
+  --shadow-overlay: 0 12px 40px rgba(7, 29, 52, 0.18);
 }
 [data-theme="dark"] {
-  --ground: #09130f;
-  --surface: #112019;
-  --surface-sunken: #060d0a;
-  --line: #223a30;
-  --line-strong: #5f7a6e;
-  --ink: #eaf1ed;
-  --ink-muted: #9db3a8;
-  --action: var(--gold);
+  --ground: #08182A;
+  --surface: #0F2438;
+  --surface-sunken: #071421;
+  --line: #1D3548;
+  --line-strong: #638095;
+  --ink: #EFF6FA;
+  --ink-muted: #A8BBC9;
+  --action: var(--teal);
   --on-action: var(--night);
   --positive: #8fe0bf;
   --positive-surface: #12342b;

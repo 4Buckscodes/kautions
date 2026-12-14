@@ -27,7 +27,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
     <div className="app landing-app">
       <DemoBanner />
       <header className="app-header">
-        <div className="brand"><img src="/icon.svg" alt="" /> Kautions</div>
+        <div className="brand"><img src="/brand/kautions-logo-reversed.svg" alt="Kautions" /></div>
         <div className="landing-main landing-hero">
           <div className="landing-hero-copy">
             <span className="eyebrow">A fairer way to handle caution deposits</span>
@@ -43,13 +43,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           <div className="landing-visual" aria-label="Illustration of a protected caution deposit">
             <div className="landing-visual-top"><span>KAUTIONS · PROTECTED CUSTODY</span><span>NGN</span></div>
             <div>
-              <div className="caption" style={{color:"#9db3a8"}}>A caution deposit, held fairly</div>
+              <div className="caption" style={{color:"#A8BBC9"}}>A caution deposit, held fairly</div>
               <div className="landing-visual-amount">₦100,000</div>
-              <div className="caption" style={{color:"#9db3a8"}}>The host cannot access funds while they are held.</div>
+              <div className="caption" style={{color:"#A8BBC9"}}>The host cannot access funds while they are held.</div>
             </div>
             <div className="landing-visual-split">
-              <div><div className="caption" style={{color:"#9db3a8"}}>Undisputed</div><strong>Released</strong></div>
-              <div><div className="caption" style={{color:"#9db3a8"}}>Disputed</div><strong>Reviewed fairly</strong></div>
+              <div><div className="caption" style={{color:"#A8BBC9"}}>Undisputed</div><strong>Released</strong></div>
+              <div><div className="caption" style={{color:"#A8BBC9"}}>Disputed</div><strong>Reviewed fairly</strong></div>
             </div>
           </div>
         </div>

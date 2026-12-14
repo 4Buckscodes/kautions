@@ -48,9 +48,7 @@ export function Badge({ tone = "neutral", children }: { tone?: string; children:
 export function ProtectedBy() {
   return (
     <div className="protected">
-      <svg viewBox="0 0 64 64" width="16" height="16" aria-hidden>
-        <path d="M32 6l20 8v15c0 14-9 24-20 28C21 53 12 43 12 29V14z" fill="currentColor" />
-      </svg>
+      <img src="/icon.svg" width="16" height="16" alt="" aria-hidden="true" />
       Protected by <strong>Kautions</strong>
     </div>
   );
