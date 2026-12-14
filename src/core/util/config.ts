@@ -18,13 +18,26 @@ export function secret(name: keyof typeof DEV_DEFAULTS): string {
   return DEV_DEFAULTS[name]!;
 }
 
-/** Public base URL for links in SMS and emails. On Vercel, falls back to the production domain. */
-export const appBaseUrl = (): string => {
+/**
+ * Public base URL for links (SMS, checkout, callbacks). An explicit APP_BASE_URL always wins; otherwise
+ * the origin of the request being served (the domain the visitor is actually on), then Vercel's
+ * deployment domain, and only as a last resort localhost for local development.
+ */
+export const appBaseUrl = (requestOrigin?: string): string => {
   const explicit = process.env.APP_BASE_URL;
   if (explicit) return explicit.replace(/\/$/, "");
+  if (requestOrigin) return requestOrigin.replace(/\/$/, "");
   const domain = process.env.VERCEL_ENV === "production" ? process.env.VERCEL_PROJECT_PRODUCTION_URL : process.env.VERCEL_URL;
   return domain ? `https://${domain}` : "http://localhost:3000";
 };
+
+/** Origin (scheme://domain) of an incoming request, honouring the proxy headers Vercel sets. */
+export function requestOrigin(req: Request): string {
+  const url = new URL(req.url);
+  const domain = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || req.headers.get("host") || url.host;
+  const proto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || url.protocol.replace(":", "");
+  return `${proto}://${domain}`;
+}
 export const envFlag = (name: string, dflt: boolean): boolean => {
   const v = process.env[name];
   return v === undefined ? dflt : v === "true" || v === "1";

@@ -291,3 +291,17 @@ a { color: var(--action); }
 .qrow .top strong, .qrow .sub > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qrow .top > span:last-child, .qrow .sub > span:last-child { flex-shrink: 0; }
 .console-main > .card, .console-side > .card { min-width: 0; }
+
+/* ---- Accessibility fixes merged from main (contrast, focus) ----
+   Dark-theme form fields, danger and disabled buttons are handled by the token rules above:
+   main's versions (white text on the light danger red, 50% opacity on disabled) measured lower. */
+.app[data-theme="dark"] { --muted: var(--ink-muted); }
+input::placeholder, textarea::placeholder { opacity: 1; }
+/* Dark green headers: light focus rings and buttons that are visible against the header. */
+.app-header :focus-visible { outline-color: #fff; }
+.landing-app .app-header .hero-primary { background: #fff; color: var(--forest); }
+.landing-app .app-header .hero-secondary { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.7); }
+.landing-app .app-header .hero-secondary:hover { background: rgba(255,255,255,.12); }
+.hero-actions form { display: contents; }
+.hero-actions form .btn { width: auto; min-width: 170px; }
+@media (max-width: 480px) { .hero-actions form .btn { width: 100%; } }

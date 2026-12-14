@@ -34,7 +34,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
             <h1>Your deposit deserves a fair process.</h1>
             <p className="sub">Neutral custody. Verifiable evidence. Clear decisions. Kautions gives guests and property hosts a shared process for handling caution deposits without guesswork or one-sided promises.</p>
             <div className="hero-actions">
-              <a className="btn hero-primary" href="#how-it-works">See how it works</a>
+              {publicDemo && !full && <form action={startDemoAction}><button className="btn hero-primary">Start the demo</button></form>}
+              <a className={publicDemo && !full ? "btn hero-secondary" : "btn hero-primary"} href="#how-it-works">See how it works</a>
               <a className="btn hero-secondary" href="#for-parties">I have an escrow link</a>
             </div>
             <div className="trust-line"><span>✓</span> Evidence-led decisions <span>✓</span> Undisputed funds released <span>✓</span> Clear audit trail</div>
