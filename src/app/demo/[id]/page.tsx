@@ -53,7 +53,7 @@ export default async function DemoHub({ params, searchParams }: { params: Promis
   ] as const;
 
   return (
-    <div className="app" style={{ maxWidth: 640 }}>
+    <div className="app" data-theme="light" style={{ maxWidth: 640 }}>
       <DemoBanner />
       <header className="app-header">
         <div className="brand">
@@ -119,7 +119,7 @@ export default async function DemoHub({ params, searchParams }: { params: Promis
               ))}
             </ol>
           )}
-          <small>Created {fmtDate(escrow.created_at)}</small>
+          <p className="caption" style={{ margin: "0.75rem 0 0" }}>Demo started {fmtDate(escrow.created_at)}</p>
         </section>
 
         <form action={startDemoAction}>

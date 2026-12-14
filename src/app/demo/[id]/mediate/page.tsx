@@ -5,6 +5,7 @@ import { demoMode } from "@/core/util/config";
 import { DEMO } from "@/seed";
 import { CaseFile, loadOperators } from "@/components/case-file";
 import { DemoBanner } from "@/components/demo-banner";
+import { Mark } from "@/components/kautions";
 import { demoAdjudicateAction } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -17,12 +18,14 @@ export default async function DemoMediate({ params, searchParams }: { params: Pr
   const graph = await getEscrowGraph({ kind: "ops" }, id).catch(() => null);
   if (!graph || graph.escrow.tenant_id !== DEMO.tenantId) notFound();
   return (
-    <div className="ops">
+    <div className="ops" data-theme="light">
       <DemoBanner />
       <nav className="ops-top">
-        <span style={{ fontWeight: 700 }}>Kautions · Mediator (demo)</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", fontWeight: 600 }}>
+          <Mark size={24} /> Kautions <span className="ops-product">Mediator (demo)</span>
+        </span>
         <span className="spacer" />
-        <small style={{ color: "#bfc7c2" }}>You are acting as a Kautions mediator for your demo escrow only</small>
+        <small className="ops-who">You are acting as a Kautions mediator for your demo escrow only</small>
       </nav>
       <div className="ops-body">
         <CaseFile

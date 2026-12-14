@@ -18,7 +18,11 @@ export default async function InspectPage({ params, searchParams }: { params: Pr
   const slots = opening ? profile.evidence_schema.checkin_required_slots : profile.evidence_schema.checkout_required_slots;
 
   return (
-    <PartyShell title={`${eventName} evidence`} sub={subject?.title}>
+    <PartyShell
+      kicker={`${eventName} · ${subject?.title ?? profile.lexicon.subject}`}
+      title="Photograph each area, once."
+      sub="Each file is fingerprinted on this phone the second you take it, so nobody can swap it later. This is what protects you if a claim is ever needed."
+    >
       <Recorder
         escrowId={id}
         token={token}

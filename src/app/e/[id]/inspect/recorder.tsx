@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { enqueueEvidence, listEvidence, removeEvidence, requestSync, type QueuedEvidence } from "@/client/evidence-queue";
 import { partyPost } from "@/client/party-api";
+import { Banner, Icon, Seal, slotHint, slotLabel } from "@/components/kautions";
 
 type FieldDef = { type: string; items?: string; minimum?: number; maximum?: number; required: boolean };
 type Props = {
@@ -181,80 +182,159 @@ export function Recorder(p: Props) {
   }
 
   if (!p.ready && !done) {
-    return <div className="alert alert-warn">This escrow is {p.currentState.replace(/_/g, " ").toLowerCase()}; {p.eventName} cannot be recorded now.</div>;
+    return (
+      <Banner tone="caution" title={`${p.eventName} can’t be recorded now`}>
+        This escrow is {p.currentState.replace(/_/g, " ").toLowerCase()}.
+      </Banner>
+    );
   }
+
+  const sealed = p.slots.filter((s) => bySlot.get(s)?.status === "synced").length;
+  const nextSlot = p.slots.find((s) => {
+    const st = bySlot.get(s)?.status;
+    return !st || st === "rejected";
+  });
+  const missingRequired = Object.entries(p.customFields).some(([k, def]) => def.required && !fields[k]?.trim());
+  const ready = allSynced && online && !missingRequired && !busy;
+  const submitLabel = busy
+    ? "Saving…"
+    : !online && sealed + pending === p.slots.length
+      ? "Connect to submit"
+      : pending > 0
+        ? `Uploading ${pending}…`
+        : !allSynced
+          ? `Photograph all ${p.slots.length} areas first`
+          : missingRequired
+            ? "Fill in the details first"
+            : `Seal ${p.eventName}`;
 
   return (
     <>
-      {!online && (
-        <div className="net net-offline">
-          Offline: captures are hashed and saved on this phone{p.offlineEnabled ? " and will upload automatically" : ""}.
+      <div className="stack" style={{ gap: "var(--space-2)" }}>
+        <div className="figure-row">
+          <strong style={{ fontSize: "0.95rem" }}>
+            {sealed} of {p.slots.length} areas sealed
+          </strong>
+          <span className="caption">Photo or video, up to {p.maxVideoSeconds} s</span>
         </div>
+        <div className="progress-segs" aria-hidden>
+          {p.slots.map((slot) => {
+            const st = bySlot.get(slot)?.status;
+            return <span key={slot} className={st === "synced" ? "done" : st === "queued" ? "queued" : ""} />;
+          })}
+        </div>
+      </div>
+
+      {!online && (
+        <Banner tone="offline" title="No signal? Keep going.">
+          Photos are fingerprinted and saved on this phone.{p.offlineEnabled ? " They upload by themselves when you’re back online." : ""}
+        </Banner>
       )}
       {p.sampleFill && p.slots.some((slot) => !bySlot.get(slot)) && (
         <button className="btn btn-secondary" onClick={fillSamples}>
           Fill with sample photos (demo)
         </button>
       )}
-      <section className="card">
-        <h2>Photos or short videos of each area</h2>
-        <p className="muted">
-          Each file is fingerprinted (SHA-256) on this device before upload, so nobody can swap it later.
-        </p>
+
+      <div className="stack" style={{ gap: "var(--space-3)" }}>
         {p.slots.map((slot) => {
           const it = bySlot.get(slot);
           const src = it ? thumbs[it.id] : null;
+          const isNext = slot === nextSlot;
+          const cls = `slot-card${isNext ? " next" : ""}${it?.status === "rejected" ? " rejected" : ""}`;
           return (
-            <div className="slot" key={slot}>
-              <div className="thumb">
-                {src ? it!.contentType.startsWith("video/") ? <video src={src} muted /> : <img src={src} alt="" /> : "＋"}
+            <section className={cls} key={slot} aria-label={slotLabel(slot)}>
+              <div className="slot-row">
+                <div className="thumb">{src ? it!.contentType.startsWith("video/") ? <video src={src} muted /> : <img src={src} alt="" /> : <Icon name="camera" size={26} />}</div>
+                <div className="stack" style={{ gap: "var(--space-1)", minWidth: 0 }}>
+                  <div className="name">{slotLabel(slot)}</div>
+                  {!it && slotHint(slot) && <div className="hint">{slotHint(slot)}</div>}
+                  {it?.status === "synced" && <Seal state="sealed" hash={it.sha256} />}
+                  {it?.status === "queued" && <Seal state={online ? "uploading" : "queued"} hash={it.sha256} />}
+                  {it?.status === "rejected" && <Seal state="rejected" label={it.error ?? "Rejected. Retake it."} />}
+                </div>
               </div>
-              <div>
-                <div className="name">{label(slot)}</div>
-                {it ? (
-                  <>
-                    <div className="hash">sha256 {it.sha256.slice(0, 16)}…</div>
-                    {it.status === "synced" && <span className="badge badge-ok">Uploaded · hash verified</span>}
-                    {it.status === "queued" && <span className="badge badge-warn">{online ? "Uploading…" : "Saved offline"}</span>}
-                    {it.status === "rejected" && <span className="badge badge-danger">Rejected: {it.error}</span>}
-                  </>
-                ) : (
-                  <small>Not captured yet</small>
-                )}
-              </div>
-              <label className="btn btn-secondary btn-sm file-btn">
-                {it ? "Retake" : "Capture"}
+              <label className={`btn ${isNext ? "" : "btn-secondary"} file-btn`}>
+                <Icon name={it ? "retake" : "camera"} size={18} />
+                {it ? "Retake" : "Take photo or video"}
                 <input type="file" accept="image/*,video/*" capture="environment" onChange={(e) => capture(slot, e.target.files?.[0])} />
               </label>
-            </div>
+            </section>
           );
         })}
-      </section>
+      </div>
 
       {Object.keys(p.customFields).length > 0 && (
-        <section className="card stack">
-          <h2>Details</h2>
-          {Object.entries(p.customFields).map(([k, def]) => (
-            <label key={k}>
-              {label(k)} {def.required ? "*" : ""}
-              {def.type === "array" ? (
-                <textarea placeholder="One per line" value={fields[k] ?? ""} onChange={(e) => setFields({ ...fields, [k]: e.target.value })} />
-              ) : (
-                <input
-                  inputMode={def.type === "integer" || def.type === "number" ? "numeric" : "text"}
-                  value={fields[k] ?? ""}
-                  onChange={(e) => setFields({ ...fields, [k]: e.target.value })}
-                />
-              )}
-            </label>
-          ))}
+        <section className="card stack" style={{ gap: "var(--space-5)" }}>
+          <h2 className="section-title">{Object.keys(p.customFields).length === 1 ? "One quick detail" : `${Object.keys(p.customFields).length === 2 ? "Two" : "A few"} quick details`}</h2>
+          {Object.entries(p.customFields).map(([k, def]) => {
+            const name = FIELD_LABELS[k] ?? label(k);
+            if (def.type === "integer") {
+              const n = fields[k] ? Number(fields[k]) : null;
+              const min = def.minimum ?? 0;
+              const max = def.maximum ?? 99;
+              const set = (v: number) => setFields({ ...fields, [k]: String(Math.max(min, Math.min(max, v))) });
+              return (
+                <div className="stepper" key={k}>
+                  <div className="stack" style={{ gap: 2 }}>
+                    <span id={`f-${k}`} style={{ fontWeight: 600 }}>
+                      {name}
+                    </span>
+                    <span className="caption">{def.required ? "Required" : "Optional"}</span>
+                  </div>
+                  <div className="ctrl" role="group" aria-labelledby={`f-${k}`}>
+                    <button type="button" className="btn btn-secondary" aria-label={`Decrease ${name}`} disabled={n === null || n <= min} onClick={() => set((n ?? min) - 1)}>
+                      <Icon name="minus" size={18} />
+                    </button>
+                    <output aria-live="polite">{n ?? "–"}</output>
+                    <button type="button" className="btn btn-secondary" aria-label={`Increase ${name}`} disabled={n !== null && n >= max} onClick={() => set(n === null ? min : n + 1)}>
+                      <Icon name="plus" size={18} />
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <label key={k}>
+                <span>
+                  {name}
+                  {!def.required && <span className="caption" style={{ fontWeight: 400, marginInlineStart: 8 }}>Optional</span>}
+                </span>
+                {def.type === "array" ? (
+                  <textarea placeholder={FIELD_PLACEHOLDERS[k] ?? "One per line"} value={fields[k] ?? ""} onChange={(e) => setFields({ ...fields, [k]: e.target.value })} />
+                ) : (
+                  <input inputMode={def.type === "number" ? "numeric" : "text"} value={fields[k] ?? ""} onChange={(e) => setFields({ ...fields, [k]: e.target.value })} />
+                )}
+                {FIELD_HINTS[k] && <span className="caption" style={{ fontWeight: 400 }}>{FIELD_HINTS[k]}</span>}
+              </label>
+            );
+          })}
         </section>
       )}
 
-      {error && <div className="alert alert-error">{error}</div>}
-      <button className="btn" onClick={submit} disabled={busy || !allSynced || !online}>
-        {busy ? "Saving…" : !online ? "Connect to submit" : pending > 0 ? `Uploading ${pending}…` : allSynced ? `Submit ${p.eventName}` : `Capture all ${p.slots.length} areas`}
-      </button>
+      {error && (
+        <div className="alert alert-error" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="actions">
+        <button className="btn btn-lg" onClick={submit} disabled={!ready}>
+          <Icon name="seal" size={20} /> {submitLabel}
+        </button>
+        {p.phase === "CHECK_IN" && <span className="caption">Submitting starts the stay. The deposit stays locked until the end.</span>}
+      </div>
     </>
   );
 }
+
+/** Profile custom fields in the words a host would use. Unknown keys fall back to their name. */
+const FIELD_LABELS: Record<string, string> = {
+  keycard_count: "Keycards handed over",
+  pre_existing_defects: "Anything already worn or damaged?",
+};
+const FIELD_PLACEHOLDERS: Record<string, string> = {
+  pre_existing_defects: "One per line, e.g. Scratch on TV bezel, bottom-left",
+};
+const FIELD_HINTS: Record<string, string> = {
+  pre_existing_defects: "Recorded now, so it can’t be blamed on the guest later.",
+};

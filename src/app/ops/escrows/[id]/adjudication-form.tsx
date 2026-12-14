@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import type { ActionResult } from "../../actions";
+import { formatMoney, Money, SplitBar } from "@/components/kautions";
 
 type Op = { id: string; fullName: string; role: string };
 export type AdjudicationInput = {
@@ -23,86 +24,187 @@ type Props = {
   mediationDueAt: string;
 };
 
+const ROLE: Record<string, string> = { OPERATOR: "Mediator", SENIOR_OPERATOR: "Senior mediator", ADMIN: "Admin" };
+
+function timeLeft(deadline: string): { text: string; overdue: boolean; usedPct: number } {
+  const ms = new Date(deadline).getTime() - Date.now();
+  if (ms <= 0) return { text: "Past SLA", overdue: true, usedPct: 100 };
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  return { text: `${h}h ${m}m`, overdue: false, usedPct: 0 };
+}
+
+/**
+ * Design F's decision panel. The award starts undecided: pre-filling the full claim nudged
+ * mediators toward the holder, so the mediator must choose an outcome before confirming.
+ */
 export function AdjudicationForm(p: Props) {
   const eligible = p.operators.filter((o) => !p.requiresSenior || o.role !== "OPERATOR");
   const [mediator, setMediator] = useState(eligible[0]?.id ?? "");
-  const [holderMajor, setHolderMajor] = useState(String(p.heldKobo / 100));
+  const [award, setAward] = useState<number | null>(null);
   const [rationale, setRationale] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
-  const fmt = (k: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: p.currency }).format(k / 100);
-
-  const holderKobo = Math.min(Math.max(Math.round(Number(holderMajor || 0) * 100), 0), p.heldKobo);
-  const payerKobo = p.heldKobo - holderKobo;
-  const decision = payerKobo === 0 ? "UPHELD_CLAIMANT" : holderKobo === 0 ? "DISMISSED_CLAIMANT" : "SPLIT_CUSTOM";
-  const overdue = new Date(p.mediationDueAt).getTime() < Date.now();
+  const held = p.heldKobo;
+  const step = Math.max(Math.round(held / 40 / 100) * 100, 100);
+  const holderKobo = award === null ? 0 : Math.min(Math.max(award, 0), held);
+  const payerKobo = held - holderKobo;
+  const decision = award === null ? null : payerKobo === 0 ? "UPHELD_CLAIMANT" : holderKobo === 0 ? "DISMISSED_CLAIMANT" : "SPLIT_CUSTOM";
+  const sla = timeLeft(p.mediationDueAt);
+  const hasWhy = rationale.trim().length >= 10;
+  const ready = decision !== null && hasWhy && !!mediator && !pending;
+  const label = pending
+    ? "Settling…"
+    : decision === null
+      ? "Choose an outcome first"
+      : !hasWhy
+        ? "Add a rationale (10+ characters)"
+        : "Confirm and release payouts";
 
   return (
-    <section className="card stack">
-      <h2>Adjudicate</h2>
-      <small className={overdue ? "" : "muted"} style={overdue ? { color: "var(--danger)" } : undefined}>
-        Mediation SLA {overdue ? "breached" : "due"}: {new Date(p.mediationDueAt).toLocaleString("en-NG", { timeZone: "Africa/Lagos" })}
-      </small>
+    <section className="card stack" style={{ gap: "var(--space-4)" }} aria-labelledby="decide-title">
+      <div className="stack" style={{ gap: "var(--space-2)" }}>
+        <div className="figure-row">
+          <h2 id="decide-title" className="section-title">
+            Decision due
+          </h2>
+          <strong style={{ color: sla.overdue ? "var(--danger)" : "var(--positive)", fontVariantNumeric: "tabular-nums" }}>{sla.text}</strong>
+        </div>
+        <span className="caption">
+          {p.requiresSenior ? "Senior mediator required" : "Standard mediator"} · due{" "}
+          {new Date(p.mediationDueAt).toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" })}
+        </span>
+      </div>
+
+      <div className="stack" style={{ gap: "var(--space-3)" }}>
+        <div className="figure-row">
+          <span style={{ fontWeight: 600, color: "var(--ink)" }}>Outcome</span>
+          <span className="caption">
+            <Money amount={held} currency={p.currency} size="sm" /> held
+          </span>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "6px" }}>
+          <button type="button" className={`btn btn-secondary btn-sm${award === held ? " is-on" : ""}`} aria-pressed={award === held} onClick={() => setAward(held)}>
+            Uphold
+          </button>
+          <button type="button" className={`btn btn-secondary btn-sm${award !== null && award === Math.round(held / 2) ? " is-on" : ""}`} aria-pressed={award !== null && award === Math.round(held / 2)} onClick={() => setAward(Math.round(held / 2))}>
+            Split 50/50
+          </button>
+          <button type="button" className={`btn btn-secondary btn-sm${award === 0 ? " is-on" : ""}`} aria-pressed={award === 0} onClick={() => setAward(0)}>
+            Dismiss
+          </button>
+        </div>
+        <div className="k-slider">
+          <div className="k-slider__head">
+            <label htmlFor="award" className="k-slider__label">
+              Award to the {p.holderLabel.toLowerCase()}
+            </label>
+            <output htmlFor="award" className="k-slider__value">
+              {award === null ? "Not set" : formatMoney(holderKobo, p.currency)}
+            </output>
+          </div>
+          <input
+            id="award"
+            className="k-slider__input"
+            type="range"
+            min={0}
+            max={held}
+            step={step}
+            value={award ?? Math.round(held / 2)}
+            aria-valuetext={award === null ? "Not set" : formatMoney(holderKobo, p.currency)}
+            onChange={(e) => setAward(Number(e.target.value))}
+          />
+        </div>
+        <label>
+          Exact amount to the {p.holderLabel.toLowerCase()}
+          <input
+            inputMode="decimal"
+            placeholder="Choose an outcome or type an amount"
+            value={award === null ? "" : String(holderKobo / 100)}
+            onChange={(e) => {
+              const v = e.target.value.replace(/[^\d.]/g, "");
+              setAward(v === "" ? null : Math.round(Number(v) * 100));
+            }}
+          />
+        </label>
+        {award !== null && (
+          <SplitBar
+            leftAmount={holderKobo}
+            rightAmount={payerKobo}
+            leftTone="awarded"
+            rightTone="returned"
+            leftLabel={`to the ${p.holderLabel.toLowerCase()}`}
+            rightLabel={`refund to the ${p.payerLabel.toLowerCase()}`}
+            currency={p.currency}
+            size="md"
+          />
+        )}
+        <div className="figure-row" style={{ padding: "10px 12px", borderRadius: "var(--radius-md)", background: "var(--surface-sunken)" }}>
+          <span>Decision code</span>
+          <code>{decision ?? "NOT SET"}</code>
+        </div>
+      </div>
+
       <label>
-        Mediator
+        Rationale · both parties will read this
+        <textarea value={rationale} onChange={(e) => setRationale(e.target.value)} placeholder="What the photos show, and why this split is fair." />
+      </label>
+
+      <label>
+        Deciding mediator
         <select value={mediator} onChange={(e) => setMediator(e.target.value)}>
           {eligible.map((o) => (
             <option key={o.id} value={o.id}>
-              {o.fullName} ({o.role})
+              {o.fullName} · {ROLE[o.role] ?? o.role}
             </option>
           ))}
         </select>
       </label>
-      <div className="row">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setHolderMajor(String(p.heldKobo / 100))}>
-          Uphold claim
+
+      {decision !== null && (
+        <div className="stack" style={{ gap: "var(--space-2)", border: "1px solid var(--line)", borderRadius: "var(--radius-md)", padding: "12px 14px" }}>
+          <span className="caption" style={{ fontWeight: 600, letterSpacing: "0.08em" }}>
+            WILL POST TO LEDGER
+          </span>
+          <div className="figure-row">
+            <code>PAYOUT_HOLDER</code>
+            <Money amount={holderKobo} currency={p.currency} size="sm" />
+          </div>
+          <div className="figure-row">
+            <code>PAYOUT_PAYER</code>
+            <Money amount={payerKobo} currency={p.currency} size="sm" />
+          </div>
+        </div>
+      )}
+
+      {msg && (
+        <div className={`alert ${msg.ok ? "alert-ok" : "alert-error"}`} role={msg.ok ? "status" : "alert"}>
+          {msg.message}
+        </div>
+      )}
+      <div className="actions">
+        <button
+          className="btn btn-lg"
+          disabled={!ready}
+          onClick={() =>
+            decision &&
+            start(async () =>
+              setMsg(
+                await p.submit({
+                  mediator_id: mediator,
+                  decision,
+                  awarded_holder_kobo: holderKobo,
+                  refunded_payer_kobo: payerKobo,
+                  rationale,
+                }),
+              ),
+            )
+          }
+        >
+          {label}
         </button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setHolderMajor("0")}>
-          Dismiss claim
-        </button>
+        <span className="caption">Payouts release once confirmed. This decision is final and written to the audit chain.</span>
       </div>
-      <label>
-        Award to {p.holderLabel}
-        <input inputMode="decimal" value={holderMajor} onChange={(e) => setHolderMajor(e.target.value.replace(/[^\d.]/g, ""))} />
-      </label>
-      <div className="split-bar" aria-hidden>
-        <span style={{ width: `${(holderKobo / p.heldKobo) * 100}%` }} />
-        <span style={{ width: `${(payerKobo / p.heldKobo) * 100}%` }} />
-      </div>
-      <dl className="kv">
-        <dt>{p.holderLabel}</dt>
-        <dd className="money">{fmt(holderKobo)}</dd>
-        <dt>Refund {p.payerLabel}</dt>
-        <dd className="money">{fmt(payerKobo)}</dd>
-        <dt>Decision</dt>
-        <dd>
-          <code>{decision}</code>
-        </dd>
-      </dl>
-      <label>
-        Rationale (shared with both parties)
-        <textarea value={rationale} onChange={(e) => setRationale(e.target.value)} placeholder="What the evidence shows and why this split is fair." />
-      </label>
-      {msg && <div className={`alert ${msg.ok ? "alert-ok" : "alert-error"}`}>{msg.message}</div>}
-      <button
-        className="btn"
-        disabled={pending || !mediator || rationale.trim().length < 10}
-        onClick={() =>
-          start(async () =>
-            setMsg(
-              await p.submit({
-                mediator_id: mediator,
-                decision,
-                awarded_holder_kobo: holderKobo,
-                refunded_payer_kobo: payerKobo,
-                rationale,
-              }),
-            ),
-          )
-        }
-      >
-        {pending ? "Settling…" : "Confirm Settlement & Release Payouts"}
-      </button>
     </section>
   );
 }

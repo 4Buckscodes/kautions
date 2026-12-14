@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { partyPost } from "@/client/party-api";
 import { uploadNow } from "@/client/evidence-queue";
+import { Icon } from "@/components/kautions";
 
 export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: { escrowId: string; claimId: string; token: string; amount: string; holderLabel: string }) {
   const router = useRouter();
@@ -27,16 +28,21 @@ export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: {
   }
 
   return (
-    <section className="card stack">
-      <h2>Your response</h2>
-      <div className="row">
-        <button className={`btn ${mode === "CONTEST" ? "btn-danger" : "btn-secondary"}`} onClick={() => setMode("CONTEST")}>
-          Contest claim
-        </button>
-        <button className={`btn ${mode === "ACCEPT" ? "" : "btn-secondary"}`} onClick={() => setMode("ACCEPT")}>
-          Accept
-        </button>
-      </div>
+    <section className="card stack" aria-labelledby="respond-title">
+      <h2 id="respond-title" className="section-title">
+        Your response
+      </h2>
+      {mode === null && (
+        <div className="actions">
+          <button className="btn btn-lg" onClick={() => setMode("CONTEST")}>
+            <Icon name="scale" size={20} /> Contest this claim
+          </button>
+          <button className="btn btn-secondary" onClick={() => setMode("ACCEPT")}>
+            Accept the {amount} claim
+          </button>
+          <span className="caption">Contesting costs you nothing. A Kautions mediator rules from the photos.</span>
+        </div>
+      )}
       {mode === "CONTEST" && (
         <>
           <label>
@@ -44,25 +50,41 @@ export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: {
             <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. The TV was already damaged at check-in" />
           </label>
           <label>
-            Your own photos (optional)
+            <span>
+              Your own photos <span className="caption" style={{ fontWeight: 400 }}>Optional</span>
+            </span>
             <input type="file" accept="image/*,video/*" multiple onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
           </label>
-          <button className="btn btn-danger" disabled={busy || !text.trim()} onClick={() => send("CONTEST")}>
-            {busy ? "Sending…" : "Send to Kautions mediation"}
-          </button>
+          <div className="actions">
+            <button className="btn btn-lg" disabled={busy || !text.trim()} onClick={() => send("CONTEST")}>
+              {busy ? "Sending…" : !text.trim() ? "Say why you disagree first" : "Send to a Kautions mediator"}
+            </button>
+            <button className="btn btn-quiet" disabled={busy} onClick={() => setMode(null)}>
+              Back
+            </button>
+          </div>
         </>
       )}
       {mode === "ACCEPT" && (
         <>
-          <p>
-            {amount} will be paid to the {holderLabel}. This cannot be undone.
+          <p style={{ margin: 0 }}>
+            {amount} will be paid to the {holderLabel.toLowerCase()}. This cannot be undone.
           </p>
-          <button className="btn" disabled={busy} onClick={() => send("ACCEPT")}>
-            {busy ? "Sending…" : `Accept and release ${amount}`}
-          </button>
+          <div className="actions">
+            <button className="btn btn-lg" disabled={busy} onClick={() => send("ACCEPT")}>
+              {busy ? "Sending…" : `Accept and release ${amount}`}
+            </button>
+            <button className="btn btn-quiet" disabled={busy} onClick={() => setMode(null)}>
+              Back
+            </button>
+          </div>
         </>
       )}
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && (
+        <div className="alert alert-error" role="alert">
+          {error}
+        </div>
+      )}
     </section>
   );
 }
