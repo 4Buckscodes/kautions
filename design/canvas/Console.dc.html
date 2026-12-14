@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>F · Mediator review console</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kautions/tokens.css">
+<link rel="stylesheet" href="ds/kautions/components/bundle.css">
+<script src="ds/kautions/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+.cx-page{width:100%;min-height:100vh;box-sizing:border-box;background:var(--ground);color:var(--ink);font-family:var(--font-sans);display:flex;flex-direction:column}
+.cx-shell{flex:1 1 auto;display:grid;grid-template-columns:320px minmax(0, 1fr) 392px;align-items:stretch;min-height:0}
+.cx-queue{background:var(--surface);border-inline-end:1px solid var(--line);padding:var(--space-4) var(--space-3);display:flex;flex-direction:column;gap:var(--space-3);min-width:0}
+.cx-queue-list{display:flex;flex-direction:column;gap:var(--space-2)}
+.cx-qrow{display:block;width:100%;text-align:start;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;border-radius:var(--radius-md)}
+.cx-qrow:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.cx-main{padding:var(--space-5) var(--space-6);display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
+.cx-rail{background:var(--surface);border-inline-start:1px solid var(--line);padding:var(--space-5) var(--space-4);display:flex;flex-direction:column;gap:var(--space-5);min-width:0}
+.cx-theme.k-btn{color:var(--on-stage);border:1px solid var(--stage-line);background:transparent}
+.cx-theme.k-btn:hover:not(:disabled){background:var(--stage-raised)}
+.cx-title{overflow-wrap:anywhere}
+.cx-tabs-wrap{flex-wrap:wrap;overflow-x:visible}
+.cx-search{display:flex;align-items:center;gap:var(--space-2);flex:0 1 300px;min-width:150px;height:40px;padding:0 var(--space-3);border-radius:var(--radius-md);background:var(--stage-raised);border:1px solid var(--stage-line);color:var(--stage-muted);overflow:hidden}
+.cx-slot{display:flex;align-items:center;flex-wrap:nowrap;gap:var(--space-3);min-width:0}
+.cx-timeline-5.k-timeline--horizontal{grid-template-columns:repeat(5,minmax(0,1fr))}
+.cx-presets .k-btn{padding-inline:var(--space-3);white-space:nowrap}
+@media (max-width:1360px){
+  .cx-shell{grid-template-columns:284px minmax(0, 1fr) 356px}
+  .cx-main{padding:var(--space-4)}
+  .cx-rail{padding:var(--space-4) var(--space-3)}
+}
+@media (max-width:1140px){
+  .cx-shell{grid-template-columns:minmax(0, 1fr) 352px}
+  .cx-queue{grid-column:1 / -1;border-inline-end:0;border-block-end:1px solid var(--line)}
+  .cx-queue-list{display:grid;grid-template-columns:repeat(auto-fill, minmax(240px, 1fr))}
+  .cx-queue-foot{display:none}
+  .cx-search{display:none!important}
+}
+@media (max-width:880px){
+  .cx-shell{grid-template-columns:minmax(0, 1fr)}
+  .cx-rail{border-inline-start:0;border-block-start:1px solid var(--line)}
+  .cx-version{display:none!important}
+  .k-appbar--console{padding:10px var(--space-4)}
+}
+@media (max-width:560px){
+  .cx-main,.cx-queue,.cx-rail{padding:var(--space-3)}
+  .cx-slot{flex-wrap:wrap}
+  .cx-presets{grid-template-columns:minmax(0, 1fr)!important}
+  .cx-timeline-5.k-timeline--horizontal{grid-template-columns:repeat(2,minmax(0, 1fr));row-gap:var(--space-3)}
+  .k-stage__grid{grid-template-columns:minmax(0, 1fr)}
+  .k-appbar--console{padding:10px var(--space-3)}
+}
+</style>
+</helmet>
+<div class="cx-page" data-theme="{{theme}}">
+
+  <x-import component-from-global-scope="Kautions.AppBar" variant="console" product="Resolution">
+    <div class="cx-slot">
+      <div class="cx-search">
+        <x-import component-from-global-scope="Kautions.Icon" name="search" size="16"></x-import>
+        <span class="caption" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Search cases, parties or a photo hash</span>
+      </div>
+      <div class="cx-version figure-sm" style="flex-shrink: 0; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--stage-line); color: var(--on-stage); white-space: nowrap">short_stay_ng@1.0.0 · NGN</div>
+      <div style="display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0">
+        <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--gold); color: var(--night); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px">MD</div>
+        <div style="display: flex; flex-direction: column; line-height: 1.2">
+          <span class="body-sm" style="color: var(--on-stage); white-space: nowrap">[Mediator name]</span>
+          <span class="caption" style="color: var(--stage-muted)">Mediator</span>
+        </div>
+      </div>
+      <x-import component-from-global-scope="Kautions.Button" variant="quiet" icon="{{themeIcon}}" class-name="cx-theme" aria-label="{{themeLabel}}" on-click="{{toggleTheme}}"></x-import>
+    </div>
+  </x-import>
+
+  <div class="cx-shell">
+
+    <div class="cx-queue">
+
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); padding: 0 var(--space-1)">
+        <div class="title">Review queue</div>
+        <div class="body-sm" style="color: var(--ink-muted)">{{queueCount}} open</div>
+      </div>
+
+      <x-import component-from-global-scope="Kautions.Tabs" items="{{queues}}" value="{{queueFilter}}" label="Queue filter" on-change="{{setFilter}}"></x-import>
+
+      <div class="cx-queue-list">
+        <sc-for list="{{rows}}" as="q" hint-placeholder-count="4">
+          <button type="button" class="cx-qrow" aria-current="{{q.current}}" aria-label="Review case {{q.property}}" on-click="{{q.pick}}">
+            <x-import component-from-global-scope="Kautions.Card" tone="{{q.tone}}" padding="sm">
+              <div style="display: flex; flex-direction: column; gap: var(--space-1)">
+                <div style="display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2)">
+                  <span class="label" style="font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{q.property}}</span>
+                  <x-import component-from-global-scope="Kautions.Money" amount="{{q.amount}}"></x-import>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-2)">
+                  <span class="caption" style="color: var(--ink-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{q.reason}}</span>
+                  <div style="flex-shrink: 0"><x-import component-from-global-scope="Kautions.Badge" tone="{{q.slaTone}}" icon="{{q.slaIcon}}">{{q.sla}}</x-import></div>
+                </div>
+              </div>
+            </x-import>
+          </button>
+        </sc-for>
+      </div>
+
+      <div class="cx-queue-foot caption" style="color: var(--ink-muted); margin-top: auto; padding: var(--space-2) var(--space-1) 0; border-top: 1px solid var(--line)">Queue values are sample data. Pick a row to review that case.</div>
+    </div>
+
+    <div class="cx-main">
+
+      <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2)">
+          <span class="figure-sm" style="color: var(--ink-muted)">CASE {{caseId}}</span>
+          <x-import component-from-global-scope="Kautions.Badge" tone="positive">In mediation</x-import>
+          <x-import component-from-global-scope="Kautions.Badge" tone="{{statusTone}}" icon="{{statusIcon}}">{{statusLabel}}</x-import>
+          <x-import component-from-global-scope="Kautions.Badge" tone="neutral" icon="check">Audit chain verified · 14</x-import>
+          <x-import component-from-global-scope="Kautions.Badge" tone="neutral" icon="check">Ledger balanced</x-import>
+        </div>
+        <h1 class="display-sm cx-title" style="margin: 0">{{property}}</h1>
+        <div class="body-sm" style="display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-5); color: var(--ink-muted)">
+          <span>Host <strong style="color: var(--ink); font-weight: 500">[Host name]</strong></span>
+          <span>Guest <strong style="color: var(--ink); font-weight: 500">[Guest name]</strong></span>
+          <span>Stay <strong style="color: var(--ink); font-weight: 500">[12–15 Dec]</strong></span>
+          <span style="display: inline-flex; align-items: baseline; gap: var(--space-1)">Deposit <x-import component-from-global-scope="Kautions.Money" amount="{{deposit}}"></x-import></span>
+        </div>
+      </div>
+
+      <x-import component-from-global-scope="Kautions.Card" padding="md">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-1) var(--space-3)">
+          <div class="title" style="font-size: 15px">Evidence · check-in vs check-out</div>
+          <div class="caption" style="color: var(--ink-muted)">Photos can’t be edited after capture. Hashes re-verified on upload.</div>
+        </div>
+        <x-import component-from-global-scope="Kautions.Tabs" items="{{areas}}" value="{{areaKey}}" label="Evidence areas" class-name="cx-tabs-wrap" on-change="{{pickArea}}"></x-import>
+        <x-import component-from-global-scope="Kautions.EvidenceCompare" area="{{areaName}}" note="{{note}}" before="{{before}}" after="{{after}}"></x-import>
+      </x-import>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-4)">
+
+        <x-import component-from-global-scope="Kautions.Card" title="Host’s claim" padding="md">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3)">
+            <div style="display: flex; flex-wrap: wrap; gap: var(--space-2)">
+              <x-import component-from-global-scope="Kautions.Badge" tone="neutral">{{reason}}</x-import>
+              <x-import component-from-global-scope="Kautions.Badge" tone="{{quoteTone}}" icon="file">{{quoteLabel}}</x-import>
+            </div>
+            <x-import component-from-global-scope="Kautions.Money" amount="{{claim}}" size="lg"></x-import>
+          </div>
+          <p class="body-sm" style="margin: 0; color: var(--ink)">“[The host’s description of what happened and what it cost.]”</p>
+          <div class="caption" style="color: var(--ink-muted)">Filed [14 Dec, 09:12]</div>
+        </x-import>
+
+        <x-import component-from-global-scope="Kautions.Card" title="Guest’s response" padding="md">
+          <div style="display: flex; flex-wrap: wrap; gap: var(--space-2)">
+            <x-import component-from-global-scope="Kautions.Badge" tone="{{statusTone}}" icon="{{statusIcon}}">{{statusLabel}}</x-import>
+            <x-import component-from-global-scope="Kautions.Badge" tone="neutral" icon="file">{{photoLabel}}</x-import>
+          </div>
+          <p class="body-sm" style="margin: 0; color: var(--ink)">{{responseText}}</p>
+          <div class="caption" style="color: var(--ink-muted)">Responded {{respondedAt}}</div>
+        </x-import>
+      </div>
+
+      <x-import component-from-global-scope="Kautions.Card" title="Case timeline" padding="md">
+        <x-import component-from-global-scope="Kautions.Timeline" orientation="horizontal" class-name="cx-timeline-5" steps="{{caseSteps}}"></x-import>
+      </x-import>
+    </div>
+
+    <div class="cx-rail">
+
+      <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2)">
+          <span class="label">Decision due</span>
+          <span class="figure-md" style="color: {{slaColor}}">{{slaLeft}}</span>
+        </div>
+        <div role="progressbar" aria-valuenow="{{slaPct}}" aria-valuemin="0" aria-valuemax="100" aria-label="Share of the SLA window used" style="height: 6px; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: hidden">
+          <div style="width: {{slaBar}}; height: 100%; background: {{slaBarColor}}"></div>
+        </div>
+        <div class="caption" style="color: var(--ink-muted)">{{slaCaption}}</div>
+      </div>
+
+      <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: var(--space-4)">
+
+          <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2)">
+              <span class="title" style="font-size: 15px">Outcome</span>
+              <span class="body-sm" style="display: inline-flex; align-items: baseline; gap: var(--space-1); color: var(--ink-muted)"><x-import component-from-global-scope="Kautions.Money" amount="{{held}}"></x-import> held</span>
+            </div>
+            <div class="cx-presets" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2)">
+              <x-import component-from-global-scope="Kautions.Button" variant="{{upholdVariant}}" full="{{yes}}" on-click="{{uphold}}">Uphold</x-import>
+              <x-import component-from-global-scope="Kautions.Button" variant="{{halfVariant}}" full="{{yes}}" on-click="{{half}}">Split 50/50</x-import>
+              <x-import component-from-global-scope="Kautions.Button" variant="{{dismissVariant}}" full="{{yes}}" on-click="{{dismiss}}">Dismiss</x-import>
+            </div>
+          </div>
+
+          <sc-if value="{{undecided}}" hint-placeholder-val="{{ true }}">
+            <x-import component-from-global-scope="Kautions.Banner" tone="neutral" icon="scale" title="Nothing chosen yet">Pick a preset or move the slider. Nothing posts to the ledger until you confirm.</x-import>
+          </sc-if>
+
+          <div style="display: flex; flex-direction: column; gap: var(--space-3)">
+            <x-import component-from-global-scope="Kautions.Slider" label="Award to host" min="{{zero}}" max="{{held}}" step="{{step}}" value="{{award}}" currency="NGN" on-change="{{onAward}}"></x-import>
+            <x-import component-from-global-scope="Kautions.SplitBar" left-amount="{{award}}" right-amount="{{refund}}" left-label="to [Host name]" right-label="refund to [Guest name]" left-tone="awarded" right-tone="returned" size="md"></x-import>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-sunken)">
+              <span class="caption" style="color: var(--ink-muted)">Decision code</span>
+              <span class="figure-sm">{{decision}}</span>
+            </div>
+          </div>
+
+          <x-import component-from-global-scope="Kautions.Field" label="Rationale" multiline="{{yes}}" rows="{{four}}" value="{{rationale}}" placeholder="What the photos show, and why this split is fair." hint="Both parties will read this. At least 10 characters." error="{{whyError}}" on-change="{{onWhy}}"></x-import>
+
+          <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+            <label class="label" for="med">Deciding mediator</label>
+            <select id="med" onChange="{{onMed}}" style="height: var(--target); width: 100%; box-sizing: border-box; padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: 15px">
+              <option value="0">[Mediator name] · Mediator</option>
+              <option value="1">[Senior name] · Senior mediator</option>
+            </select>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+            <div class="overline" style="color: var(--ink-muted); text-transform: uppercase">Will post to ledger</div>
+            <x-import component-from-global-scope="Kautions.DataTable" columns="{{ledgerColumns}}" rows="{{ledgerRows}}" dense="{{yes}}" caption="Ledger entries this decision will post"></x-import>
+            <div style="display: flex; align-items: center; gap: var(--space-2); color: var(--positive)">
+              <x-import component-from-global-scope="Kautions.Icon" name="check" size="14" stroke-width="2"></x-import>
+              <span class="caption" style="font-weight: 600">Debits equal credits</span>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+            <x-import component-from-global-scope="Kautions.Button" variant="primary" size="lg" full="{{yes}}" icon="seal" disabled="{{notReady}}" on-click="{{confirm}}">{{confirmLabel}}</x-import>
+            <div class="caption" style="color: var(--ink-muted); text-align: center">Payouts release once confirmed. This decision is final and written to the audit chain.</div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{settled}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: var(--space-4)">
+          <x-import component-from-global-scope="Kautions.Banner" tone="positive" icon="seal" title="Case settled"><x-import component-from-global-scope="Kautions.Money" amount="{{award}}"></x-import> is going to [Host name] and <x-import component-from-global-scope="Kautions.Money" amount="{{refund}}"></x-import> back to [Guest name]. Both have been sent your rationale.</x-import>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-sunken)">
+            <span class="figure-sm">{{decision}}</span>
+            <span class="caption" style="color: var(--ink-muted)">held balance <x-import component-from-global-scope="Kautions.Money" amount="{{zero}}"></x-import></span>
+          </div>
+          <x-import component-from-global-scope="Kautions.Button" variant="secondary" full="{{yes}}" icon="retake" on-click="{{reset}}">Reset demo</x-import>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.cases = [
+      {
+        id: 'KT-[0007]', property: '[Property name] · Lekki Phase 1', claim: 4000000, deposit: 10000000,
+        reason: 'Electronics or AC breakdown', quote: false, sla: '61h left', slaTone: 'positive', slaIcon: 'clock',
+        slaLeft: '61h 48m', slaPct: 14, statusTone: 'caution', statusLabel: 'Guest contested', contested: true, photos: 2,
+        area: 4, note: 'Minor edge scratch on TV bezel (bottom-left).', tags: ['mediation']
+      },
+      {
+        id: 'KT-[0011]', property: '[Ikoyi 2-bed]', claim: 2500000, deposit: 6000000,
+        reason: 'Guest did not respond', quote: false, sla: '9h left', slaTone: 'caution', slaIcon: 'clock',
+        slaLeft: '9h 12m', slaPct: 87, statusTone: 'caution', statusLabel: 'No response yet', contested: false, photos: 0,
+        area: 1, note: '', tags: ['mediation']
+      },
+      {
+        id: 'KT-[0014]', property: '[VI studio]', claim: 9000000, deposit: 22000000,
+        reason: 'Physical damage', quote: true, sla: 'Past SLA', slaTone: 'danger', slaIcon: 'alert',
+        slaLeft: '3h 20m over', slaPct: 104, statusTone: 'caution', statusLabel: 'Guest contested', contested: true, photos: 4,
+        area: 2, note: 'Hole in the bathroom door, below the handle.', tags: ['mediation', 'sla']
+      },
+      {
+        id: 'KT-[0021]', property: '[Lekki 3-bed]', claim: 16000000, deposit: 40000000,
+        reason: 'Missing items', quote: true, sla: 'Senior · 48h', slaTone: 'neutral', slaIcon: 'clock',
+        slaLeft: '23h 05m', slaPct: 52, statusTone: 'neutral', statusLabel: 'Escalated', contested: true, photos: 1,
+        area: 3, note: '', senior: true, tags: ['mediation', 'senior']
+      }
+    ];
+    this.names = ['Living room', 'Bedrooms', 'Bathrooms', 'Kitchen appliances', 'AC, TV & electronics'];
+    this.ciHash = ['9f3a1c0b7e44d2a8c21e', '41be90d3a7f6118e07d8', 'c7d2e5b1049a3f6c5a90', '2e88b7a4d0c1e93fb1f4', 'a05c6d12f8e7b34977e3'];
+    this.coHash = ['d814f0a29b3c5e7701ac', '6b27c9e4150d8fa3e2c6', '03fe5a7c8d1b94260b7d', 'e1a9340c7bd25f68d903', '7c40b5e2a91d6f38c4a1'];
+    this.ciTime = ['[12 Dec, 14:02]', '[12 Dec, 14:04]', '[12 Dec, 14:06]', '[12 Dec, 14:08]', '[12 Dec, 14:10]'];
+    this.coTime = ['[15 Dec, 11:31]', '[15 Dec, 11:33]', '[15 Dec, 11:35]', '[15 Dec, 11:37]', '[15 Dec, 11:40]'];
+    const first = this.cases[0];
+    this.state = {
+      active: 0, area: first.area, award: first.claim / 2, touched: false,
+      rationale: '', settled: false, filter: 'mediation', theme: 'light'
+    };
+  }
+  visible(filter) {
+    const f = filter || this.state.filter;
+    return this.cases
+      .map((c, i) => ({ c, i }))
+      .filter((x) => f === 'mediation' ? x.c.tags.indexOf('mediation') !== -1 : x.c.tags.indexOf(f) !== -1);
+  }
+  select(i) {
+    const c = this.cases[i];
+    this.setState({ active: i, area: c.area, award: c.claim / 2, touched: false, rationale: '', settled: false });
+  }
+  pick(key) {
+    this.setState({ area: Number(key) });
+  }
+  choose(n) {
+    this.setState({ award: n, touched: true });
+  }
+  setFilter(f) {
+    const vis = this.visible(f);
+    if (vis.some((x) => x.i === this.state.active) || !vis.length) {
+      this.setState({ filter: f });
+      return;
+    }
+    const next = vis[0].i;
+    const c = this.cases[next];
+    this.setState({
+      filter: f, active: next, area: c.area, award: c.claim / 2,
+      touched: false, rationale: '', settled: false
+    });
+  }
+  renderVals() {
+    const s = this.state;
+    const c = this.cases[s.active];
+    const held = c.claim;
+    const award = s.award;
+    const refund = held - award;
+    const hasWhy = s.rationale.trim().length >= 10;
+    const ready = s.touched && hasWhy;
+    const decision = !s.touched ? 'NOT SET'
+      : award === held ? 'UPHELD_CLAIMANT'
+      : award === 0 ? 'DISMISSED_CLAIMANT'
+      : 'SPLIT_CUSTOM';
+    const variant = (on) => (!s.touched ? 'secondary' : on ? 'primary' : 'secondary');
+    const vis = this.visible();
+
+    const rows = vis.map(({ c: q, i }) => ({
+      property: q.property, amount: q.claim, reason: q.reason, sla: q.sla,
+      slaTone: q.slaTone, slaIcon: q.slaIcon,
+      tone: i === s.active ? 'highlight' : 'default',
+      current: i === s.active ? 'true' : 'false',
+      pick: () => this.select(i)
+    }));
+
+    const late = c.slaPct >= 100;
+    const nearly = c.slaPct >= 80 && !late;
+
+    return {
+      yes: true, zero: 0, step: 1000, four: 4,
+      held, deposit: c.deposit, claim: c.claim,
+      award, refund,
+      undecided: !s.touched, open: !s.settled, settled: s.settled,
+      upholdVariant: variant(award === held),
+      halfVariant: variant(award === held / 2),
+      dismissVariant: variant(award === 0),
+      uphold: () => this.choose(held),
+      half: () => this.choose(held / 2),
+      dismiss: () => this.choose(0),
+      onAward: (n) => this.choose(n),
+      decision,
+      rationale: s.rationale,
+      onWhy: (v) => this.setState({ rationale: v }),
+      whyError: s.rationale.length > 0 && !hasWhy ? 'Add at least 10 characters so both parties know why.' : '',
+      confirmLabel: !s.touched ? 'Choose an outcome first' : !hasWhy ? 'Add a rationale (10+ characters)' : 'Confirm and release payouts',
+      notReady: !ready,
+      confirm: () => { if (ready) this.setState({ settled: true }); },
+      onMed: () => {},
+      reset: () => this.setState({ touched: false, rationale: '', settled: false, award: c.claim / 2 }),
+
+      theme: s.theme,
+      themeIcon: s.theme === 'light' ? 'sun' : 'moon',
+      themeLabel: s.theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme',
+      toggleTheme: () => this.setState({ theme: s.theme === 'light' ? 'dark' : 'light' }),
+
+      queueFilter: s.filter,
+      queueCount: vis.length,
+      queues: [
+        { value: 'mediation', label: 'In mediation' },
+        { value: 'sla', label: 'Past SLA' },
+        { value: 'senior', label: 'Senior' }
+      ],
+      setFilter: (v) => this.setFilter(v),
+      rows,
+
+      caseId: c.id,
+      property: c.property,
+      reason: c.reason,
+      statusTone: c.statusTone,
+      statusLabel: c.statusLabel,
+      statusIcon: c.contested ? 'alert' : 'clock',
+      quoteTone: c.quote ? 'neutral' : 'caution',
+      quoteLabel: c.quote ? 'Quote attached' : 'Quote not provided',
+      photoLabel: c.photos ? c.photos + (c.photos === 1 ? ' photo attached' : ' photos attached') : 'No photos yet',
+      responseText: c.contested
+        ? '“[The guest’s account, in their own words.]”'
+        : '“[No response from the guest. Silence never counts as yes — this claim still needs your decision.]”',
+      respondedAt: c.contested ? '[14 Dec, 16:40]' : '[Awaiting reply]',
+
+      slaLeft: c.slaLeft,
+      slaPct: Math.min(c.slaPct, 100),
+      slaBar: Math.min(c.slaPct, 100) + '%',
+      slaColor: late ? 'var(--danger)' : nearly ? 'var(--caution)' : 'var(--ink)',
+      slaBarColor: late ? 'var(--danger)' : 'var(--fill-held)',
+      slaCaption: c.senior
+        ? '48-hour SLA · senior mediator · amount is over the senior threshold'
+        : '72-hour SLA · standard mediator · amount is under the senior threshold',
+
+      areas: this.names.map((name, i) => ({
+        value: String(i), label: name,
+        marker: i === c.area, markerLabel: 'area the claim is about'
+      })),
+      areaKey: String(s.area),
+      pickArea: (v) => this.pick(v),
+      areaName: this.names[s.area],
+      note: s.area === c.area ? c.note : '',
+      before: {
+        time: this.ciTime[s.area],
+        hash: this.ciHash[(s.area + s.active) % 5],
+        placeholder: 'Check-in photo',
+        state: 'sealed'
+      },
+      after: {
+        time: this.coTime[s.area],
+        hash: this.coHash[(s.area + s.active) % 5],
+        placeholder: 'Check-out photo',
+        state: 'sealed'
+      },
+
+      ledgerColumns: [
+        { key: 'entry', label: 'Entry', mono: true },
+        { key: 'amount', label: 'Amount', type: 'money', align: 'end' },
+        { key: 'party', label: 'To', type: 'badge', align: 'end' }
+      ],
+      ledgerRows: [
+        { id: 'holder', entry: 'PAYOUT_HOLDER', amount: award, party: { tone: 'neutral', label: 'Host' } },
+        { id: 'payer', entry: 'PAYOUT_PAYER', amount: refund, party: { tone: 'positive', label: 'Guest' } }
+      ],
+
+      caseSteps: [
+        { label: 'Funded', detail: '[10 Dec]', state: 'done' },
+        { label: 'Check-in sealed', detail: '[12 Dec]', state: 'done' },
+        { label: 'Check-out sealed', detail: '[15 Dec]', state: 'done' },
+        { label: 'Claim filed', detail: '[Refund released]', state: 'done' },
+        { label: 'In mediation', detail: 'You are here', state: 'current' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D2 · Claim filed: the split moment</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/kautions/tokens.css">
+<link rel="stylesheet" href="ds/kautions/components/bundle.css">
+<script src="ds/kautions/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div data-theme="dark" style="width: 390px; min-height: 1640px; box-sizing: border-box; background: var(--ground); color: var(--ink); font-family: var(--font-sans); padding: var(--space-4) var(--space-5) var(--space-8); display: flex; flex-direction: column; gap: var(--space-6)">
+
+  <x-import component-from-global-scope="Kautions.AppBar" variant="phone"><span class="caption" style="color: var(--ink-muted)">[Property name], Lekki</span></x-import>
+
+  <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+    <div class="overline" style="text-transform: uppercase; color: var(--caution)">Claim filed · [14 Dec, 09:12]</div>
+    <h1 class="display-md" style="margin: 0">[Host name] made a claim. Your ₦60,000 is already coming back.</h1>
+  </div>
+
+  <x-import component-from-global-scope="Kautions.Card" padding="md">
+    <x-import component-from-global-scope="Kautions.SplitBar" left-amount="{{back}}" right-amount="{{held}}" left-label="sent to [bank ending 4821]" right-label="held until this is settled" animate="{{yes}}"></x-import>
+  </x-import>
+
+  <x-import component-from-global-scope="Kautions.Card" title="What they’re claiming" aside="{{claimAside}}" padding="md">
+    <div style="display: flex; flex-direction: column; gap: var(--space-3)">
+      <div style="display: flex; justify-content: space-between; gap: var(--space-3); align-items: center"><span class="body-sm" style="color: var(--ink-muted)">Reason</span><span class="body-sm" style="text-align: end">Electronics or AC breakdown</span></div>
+      <div style="display: flex; justify-content: space-between; gap: var(--space-3); align-items: center"><span class="body-sm" style="color: var(--ink-muted)">Repair quote</span><x-import component-from-global-scope="Kautions.Badge" tone="caution" icon="alert">Not provided</x-import></div>
+      <div class="body-sm" style="padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-sunken); color: var(--ink-muted)">“[Host’s note about what happened]”</div>
+    </div>
+  </x-import>
+
+  <div style="display: flex; flex-direction: column; gap: var(--space-3)">
+    <h2 class="title" style="margin: 0">Judge it yourself</h2>
+    <p class="body-sm" style="margin: 0; color: var(--ink-muted)">The same spot, photographed at check-in and check-out. Neither photo can be changed.</p>
+    <x-import component-from-global-scope="Kautions.EvidenceCompare" area="AC, TV &amp; electronics" note="Minor edge scratch on TV bezel (bottom-left)." before="{{before}}" after="{{after}}"></x-import>
+    <x-import component-from-global-scope="Kautions.Button" variant="quiet" full="{{yes}}" icon-after="arrow-right">See all 5 areas</x-import>
+  </div>
+
+  <x-import component-from-global-scope="Kautions.Banner" tone="caution" icon="clock" title="47h 12m left to respond">No reply? It goes to a mediator. You don’t lose by staying silent.</x-import>
+
+  <sc-if value="{{pending}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: var(--space-2)">
+      <x-import component-from-global-scope="Kautions.Button" variant="primary" size="lg" full="{{yes}}" icon="scale" on-click="{{contest}}">Contest this claim</x-import>
+      <x-import component-from-global-scope="Kautions.Button" variant="secondary" full="{{yes}}" on-click="{{accept}}">Accept ₦40,000 claim</x-import>
+      <div class="caption" style="text-align: center; color: var(--ink-muted)">Contesting costs you nothing. A Kautions mediator rules within 72 hours.</div>
+    </div>
+  </sc-if>
+  <sc-if value="{{contested}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; flex-direction: column; gap: var(--space-3)">
+      <x-import component-from-global-scope="Kautions.Banner" tone="positive" icon="scale" title="Sent to a mediator.">₦40,000 stays held. A neutral Kautions mediator compares the photos and rules within 72 hours. You can add your own photos or a message.</x-import>
+      <x-import component-from-global-scope="Kautions.Button" variant="secondary" full="{{yes}}" icon="camera">Add my evidence</x-import>
+      <x-import component-from-global-scope="Kautions.Button" variant="quiet" full="{{yes}}" icon="retake" on-click="{{undo}}">Back to the claim (demo)</x-import>
+    </div>
+  </sc-if>
+  <sc-if value="{{accepted}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; flex-direction: column; gap: var(--space-3)">
+      <x-import component-from-global-scope="Kautions.Banner" tone="positive" title="Claim accepted.">₦40,000 goes to [Host name]. Your ₦60,000 was already returned. Nothing else is owed.</x-import>
+      <x-import component-from-global-scope="Kautions.Button" variant="quiet" full="{{yes}}" icon="retake" on-click="{{undo}}">Start over (demo)</x-import>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1640}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { choice: null }; }
+  renderVals() {
+    const c = this.state.choice;
+    return {
+      yes: true, back: 6000000, held: 4000000, claimAside: '₦40,000',
+      before: { time: '12 Dec, 14:10', hash: 'a05c6d12f8e7b34977e3a05c6d12f8e7b34977e3a05c6d12f8e7b34977e3', placeholder: 'Check-in photo' },
+      after: { time: '15 Dec, 11:40', hash: '7c40b5e2a91d6f38c4a17c40b5e2a91d6f38c4a17c40b5e2a91d6f38c4a1', placeholder: 'Check-out photo' },
+      pending: c === null, contested: c === 'contest', accepted: c === 'accept',
+      contest: () => this.setState({ choice: 'contest' }),
+      accept: () => this.setState({ choice: 'accept' }),
+      undo: () => this.setState({ choice: null })
+    };
+  }
+}
+</script>
+</body>
+</html>
