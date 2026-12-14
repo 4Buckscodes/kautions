@@ -8,7 +8,7 @@ import { createSessionToken, sessionCookieName, sessionCookieOptions } from "@/c
 import { log } from "@/core/util/log";
 
 export type LoginState = { error: string | null };
-export const LOGIN_ERROR = "Email or password is incorrect, or the account is temporarily locked.";
+const LOGIN_ERROR = "Email or password is incorrect, or the account is temporarily locked.";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
