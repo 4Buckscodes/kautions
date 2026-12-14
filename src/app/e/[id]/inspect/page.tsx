@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { loadPartyView } from "../party";
 import { PartyShell } from "../shell";
 import { Recorder } from "./recorder";
+import { demoMode } from "@/core/util/config";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ export default async function InspectPage({ params, searchParams }: { params: Pr
         offlineEnabled={profile.feature_flags.offline_sync_enabled}
         ready={escrow.state === expected}
         currentState={escrow.state}
+        sampleFill={demoMode()}
       />
     </PartyShell>
   );

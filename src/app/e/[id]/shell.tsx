@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { ProtectedBy } from "@/components/ui";
+import { DemoBanner } from "@/components/demo-banner";
 
 export function PartyShell({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
   return (
     <div className="app">
+      <DemoBanner />
       <header className="app-header">
         <div className="brand">
           <img src="/icon.svg" alt="" /> Kautions
