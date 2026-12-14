@@ -28,8 +28,8 @@ Kautions holds caution deposits between two parties who don't know each other, a
 
 - `ground` is the page; `surface` holds cards and panels; `surface-sunken` holds inputs, wells and disabled controls. Separate them with `line` hairlines, not shadows.
 - Text is `ink`, or `ink-muted` for secondary text, on `ground`, `surface` or `surface-sunken`. Both meet 4.5:1 in both themes.
-- `action` fills the one primary button on a screen, with `on-action` text. It is `forest` on light and `gold` on dark.
-- Identity colours come straight from the mark: `forest` (#0b5d3b), `gold` (#f2c14e), `paper` (#f6f4ef). Add `mint` for money returned and `night` for the stage. Use them at full value in large fields; in UI they work through the semantic tokens above.
+- `action` fills the one primary button on a screen, with `on-action` text. It is `forest` (midnight navy) on light and `teal` on dark.
+- Identity colours come straight from the geometric K mark: `forest` / midnight navy (#071D34), `teal` / signal teal (#00B8AE), and `paper` / ice white (#F4F8FA). `gold` (#f2c14e) remains reserved for caution and held-fund states, not the logo. `mint` remains a positive-state colour and `night` anchors the evidence stage.
 - Money has its own fills: `fill-returned` (solid) for money going back, `fill-held` (outlined, on `caution-surface`) for money locked, `fill-awarded` (solid) for money going to the holder. Held and returned differ in shape and lightness, not hue alone.
 - Status: `positive` (done, sealed, returned), `caution` (waiting, held, due soon), `danger` (rejected, breached, irreversible), each with its `-surface`. A status colour always comes with an icon or a word.
 - On the stage use only the stage tokens: `on-stage`, `stage-muted`, `stage-raised`, `stage-line`, `stage-positive`, `stage-caution`, `stage-danger`.

@@ -1,7 +1,10 @@
 # Logos
 
-`kautions-mark.svg` is the Kautions mark, copied unchanged from the product (`public/icon.svg`): a `forest` (#0b5d3b) rounded square, a `paper` (#f6f4ef) shield outline and a `gold` (#f2c14e) check. It is multi-colour and does not change between themes.
+The Kautions identity is built around a geometric **K**: a strong navy stem, two signal-teal arms, and a white interlocking exchange motif with a central diamond and two counterpoints. It represents two parties connected through a neutral process, with the transaction held at the centre.
 
-- Use it as the app icon, favicon and beside the wordmark in headers. Minimum size 20px.
-- Set the wordmark "Kautions" in Geist 600 next to it, never in another face. There is no separate wordmark file.
-- Never recolour, outline, rotate or redraw it. On `night` or `forest` grounds it keeps its own square, so it always reads.
+- `kautions-mark.svg` is the square app mark copied from `public/icon.svg`: a navy rounded square with the white-and-teal K.
+- Use the horizontal lockup on the product header. Use the reversed lockup on dark surfaces.
+- Use the standalone mark for avatars, compact app placements and favicon contexts.
+- Primary colours: midnight navy `#071D34`, signal teal `#00B8AE`, and ice white `#F4F8FA`.
+- Caution amber `#F2C14E` remains a semantic status colour, not a logo colour.
+- Do not add a shield, house, lock or checkmark to the symbol. Do not distort the K proportions.
