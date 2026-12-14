@@ -29,6 +29,9 @@ if (shouldMigrate) {
 
 // Prove evidence storage works with this deployment's credentials (result visible in the build log).
 if ((process.env.OBJECT_STORE ?? "local") === "s3") {
+  // Fail the build early if a preview points at the production bucket.
+  const { resolveBucket } = await import("../src/core/evidence/object-store");
+  resolveBucket();
   const { objectStoreSelfTest } = await import("../src/core/evidence/self-test");
   try {
     const r = await objectStoreSelfTest();
