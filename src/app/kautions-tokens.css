@@ -1,0 +1,99 @@
+/* Kautions design system — generated from tokens.json */
+:root, [data-theme="light"] {
+  --forest: #0b5d3b;
+  --gold: #f2c14e;
+  --paper: #f6f4ef;
+  --mint: #8fe0bf;
+  --night: #0c1512;
+  --ground: var(--paper);
+  --surface: #ffffff;
+  --surface-sunken: #e9ece6;
+  --line: #e1e5df;
+  --line-strong: #7b8a82;
+  --ink: #0c1512;
+  --ink-muted: #4f5f58;
+  --action: var(--forest);
+  --on-action: #ffffff;
+  --positive: #0a6b5c;
+  --positive-surface: #dff0ea;
+  --caution: #8a6410;
+  --caution-surface: #fbf1d9;
+  --danger: #b3261e;
+  --danger-surface: #fbe4e2;
+  --fill-returned: #2e9c7a;
+  --fill-held: #8a6410;
+  --fill-awarded: var(--forest);
+  --stage: var(--night);
+  --stage-raised: #1b2a24;
+  --stage-line: #263a31;
+  --on-stage: #eaf1ed;
+  --stage-muted: #8fa499;
+  --stage-positive: var(--mint);
+  --stage-caution: var(--gold);
+  --stage-danger: #ff9e8f;
+  --seal: var(--positive);
+  --shadow-raised: 0 1px 2px rgba(12, 21, 18, 0.06), 0 8px 24px rgba(12, 21, 18, 0.08);
+  --shadow-overlay: 0 12px 40px rgba(12, 21, 18, 0.18);
+}
+[data-theme="dark"] {
+  --ground: #09130f;
+  --surface: #112019;
+  --surface-sunken: #060d0a;
+  --line: #223a30;
+  --line-strong: #5f7a6e;
+  --ink: #eaf1ed;
+  --ink-muted: #9db3a8;
+  --action: var(--gold);
+  --on-action: var(--night);
+  --positive: #8fe0bf;
+  --positive-surface: #12342b;
+  --caution: var(--gold);
+  --caution-surface: #2a2412;
+  --danger: #ff9e8f;
+  --danger-surface: #3a1a17;
+  --fill-returned: var(--mint);
+  --fill-held: var(--gold);
+  --fill-awarded: #f2f5f3;
+  --stage: var(--night);
+  --stage-positive: var(--mint);
+  --stage-caution: var(--gold);
+  --seal: var(--positive);
+  --shadow-raised: 0 0 0 1px #223a30;
+  --shadow-overlay: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 56px;
+  --target: 44px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 1200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --font-sans: Geist, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.display-lg { font-family: var(--font-sans); font-size: 44px; line-height: 48px; font-weight: 600; letter-spacing: -0.03em; }
+.display-md { font-family: var(--font-sans); font-size: 32px; line-height: 36px; font-weight: 600; letter-spacing: -0.025em; }
+.display-sm { font-family: var(--font-sans); font-size: 24px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.title { font-family: var(--font-sans); font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; }
+.body-lg { font-family: var(--font-sans); font-size: 16px; line-height: 24px; font-weight: 400; }
+.body { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 400; }
+.body-sm { font-family: var(--font-sans); font-size: 13px; line-height: 18px; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 13px; line-height: 16px; font-weight: 500; }
+.caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
+.overline { font-family: var(--font-sans); font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.12em; }
+.figure-xl { font-family: var(--font-sans); font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.03em; }
+.figure-lg { font-family: var(--font-sans); font-size: 24px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.figure-md { font-family: var(--font-sans); font-size: 16px; line-height: 20px; font-weight: 500; }
+.figure-sm { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 500; }
