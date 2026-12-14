@@ -18,7 +18,7 @@ The user may have edited either artifact on its page since then. Before any chan
 - `project/tokens.css`: compiled from tokens.json in the layout the type's `format.md` gives (line 1 `/* Kautions design system — generated from tokens.json */`). If you change tokens.json, regenerate tokens.css to match exactly.
 - All 76 text/background pairs pass WCAG contrast (4.5:1 text, 3:1 marks) in both themes. Re-check after any colour change.
 - `project/components/bundle.js` (plain `React.createElement`, React 18 UMD, no build), `bundle.css` (imports Geist from Google Fonts; logical properties for RTL), `index.d.ts` (props docs).
-- Components: Button, Badge, Icon (24 icons, one grid, 1.5 stroke), Money (integer minor units → `Intl`, any currency), Seal, SplitBar, EvidenceCompare, Timeline, AppBar (carries the exact mark), Banner, Card, Field, Tabs, Stepper, Slider, DataTable. Each has `components/<Name>/README.md` and `preview.html`; `components/Cover/preview.html` is the cover.
+- Components: Button, Badge, Icon (26 icons, one grid, 1.5 stroke), Money (integer minor units → `Intl`, any currency), Seal, SplitBar, EvidenceCompare, Timeline, AppBar (carries the exact mark), Banner, Card, Field, Tabs, Stepper, Slider, DataTable. Each has `components/<Name>/README.md` and `preview.html`; `components/Cover/preview.html` is the cover.
 - `project/README.md` is the brand book: principles, voice, colour, type, spacing, motion, imagery, icons, components, localisation, accessibility, loading.
 - Logo upload: `assets/Logos/kautions-mark.svg` (blob `ae04a1067de2f7e4e04b4aa8ab46cd42`).
 - Index `project/design-system.json`: write it LAST in any publish, re-read right before, update only `lastChange` and keys you touch.
@@ -33,7 +33,7 @@ The user may have edited either artifact on its page since then. Before any chan
 | D · Guest first screen | `Guest.dc.html` | **Rebuilt on the system.** Checked in the real viewer: renders, no errors. |
 | D2 · Claim filed | `Split.dc.html` | **Rebuilt on the system.** Root is 1640 (frame updated). Renders cleanly in a local harness; not yet checked in the viewer. |
 | E · Host check-in recorder | `Recorder.dc.html` | **Rebuilt on the system.** Root is 1840 (frame updated). Renders cleanly in a local harness; not yet checked in the viewer. Has an `offline` Tweak. |
-| F · Mediator review console | `Console.dc.html` | **Rebuilt on the system.** Light page, `expand: "fill"`, `$preview` 1440×1200, frame `h` 1200. All behaviours kept; renders cleanly in a local harness; not yet checked in the viewer. |
+| F · Mediator review console | `Console.dc.html` | **Rebuilt on the system.** Light page with a sun/crescent toggle for dark, `expand: "fill"`, `$preview` 1440×1200, frame `h` 1200. Responsive from 1440 down to 390 (3-col → 2-col → stacked). Queue rows are selectable and drive the whole case view. All behaviours kept; renders cleanly in a local harness; not yet checked in the viewer. |
 
 The system is installed on the canvas: files copied to `project/ds/kautions/{tokens.json,tokens.css,components/bundle.css,components/bundle.js}` and a `designSystems` record in `project/canvas.json` (`namespace: "kautions"`, version `1797226040-8c9c`). Rebuilt artboards load, right after the `support.js` line: `ds/kautions/tokens.css`, `ds/kautions/components/bundle.css`, `ds/kautions/components/bundle.js`.
 
@@ -61,7 +61,7 @@ Edit files under `project/`, re-render previews (a local harness works: `npm i r
 ## Decisions already made (don't relitigate)
 - Merged direction D = A's vault structure + B's photo/host card. A, B, C stay as explorations.
 - One family: Geist; Geist Mono only for hashes/IDs. Amounts in Geist with tabular figures (monospace money looked clunky).
-- Light theme for operators, dark for parties; evidence always on the dark stage.
+- Light theme is the operator default, dark for parties; evidence always on the dark stage. The console carries a sun/crescent toggle so both themes can be demoed in one board (asked for on 14 Dec).
 - Money always as integer minor units through `Money`/`formatMoney`.
 - "Silence never counts as yes" is a headline promise (it mirrors the repo's Silence Rule).
 - Guest copy changed from "You get a sealed copy" to "Each photo is sealed", because the app doesn't yet show guests their check-in photos.
@@ -70,7 +70,9 @@ Edit files under `project/`, re-render previews (a local harness works: `npm i r
 - Keycard count starts at 2 in the recorder mock-up; the real form starts empty. 1, 2 or empty?
 - The SMS link-check code (`K7·42Q`) and the live "47h 12m left" countdown are proposals; the app doesn't do either yet.
 - Should guests get access to the sealed check-in photos (a product feature, not just copy)?
-- Queue rows in the console are sample data.
+- Queue rows are sample data, but selecting one switches the whole case view (amounts, area, evidence hashes, timeline, SLA). Real queue wiring is still to come.
+- The system has no `Select`; the console's mediator picker is a token-styled native `<select>`. Add a proper component?
+- `Icon` grew from 24 to 26 names (`sun`, `moon`) for the console's theme toggle. The repo copy has them; the claude.ai system artifact does not yet.
 
 ## After the canvas: building it in the app (not started)
 Next.js 15 / React 19 app. Party PWA at `src/app/e/[id]/` (`page.tsx`, `inspect/recorder.tsx`, `respond/`, `claim-form.tsx`), ops console at `src/app/ops/` (`escrows/[id]/page.tsx`, `adjudication-form.tsx`), styles in `src/app/globals.css`, shared bits in `src/components/ui`. Plan: port `tokens.css` and the components to TSX under `src/components/kautions/`, replace `globals.css`, take labels from the profile lexicon (`profiles/short_stay_ng/1.0.0.json`), keep the offline evidence queue logic, add Storybook or a visual-regression check. Run `npm run typecheck` and `npm test`. Develop on branch `claude/zealous-tesla-pxnxv7`; don't open a PR unless the user asks.
