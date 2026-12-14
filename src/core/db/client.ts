@@ -3,6 +3,7 @@ import type { PgTransaction } from "drizzle-orm/pg-core";
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import type { ExtractTablesWithRelations } from "drizzle-orm";
 import pg from "pg";
+import { attachDatabasePool } from "@vercel/functions";
 import * as schema from "./schema";
 
 export type Schema = typeof schema;
@@ -25,7 +26,14 @@ export function getDb(): Db {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set (see .env.example)");
   if (g.__kautionsDb && g.__kautionsDb.url === url) return g.__kautionsDb.db;
-  const pool = new pg.Pool({ connectionString: url, max: Number(process.env.DB_POOL_MAX ?? 10) });
+  const onVercel = Boolean(process.env.VERCEL);
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: Number(process.env.DB_POOL_MAX ?? (onVercel ? 5 : 10)),
+    idleTimeoutMillis: onVercel ? 5_000 : 30_000,
+  });
+  // On Vercel, release idle connections before a function instance is suspended.
+  if (onVercel) attachDatabasePool(pool);
   const db = drizzle(pool, { schema });
   g.__kautionsDb = { pool, db, url };
   return db;

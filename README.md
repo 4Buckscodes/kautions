@@ -25,6 +25,24 @@ npm run demo -- --auto   # same flow fully scripted over the API
 npm run worker    # production background worker (timers + outbox); dev runs it in-process
 ```
 
+## Deploying: Vercel + Neon + Cloudflare R2
+
+- **Vercel** project `kautions`, functions in `lhr1` (London), Node 22. `npm run vercel-build` applies
+  migrations and seeds profiles before `next build` on production deploys (previews only with
+  `MIGRATE_ON_PREVIEW=true`; `SEED_DEMO_DATA=true` also seeds the demo tenant). Migrations use
+  `DATABASE_URL_UNPOOLED` and an advisory lock, so concurrent builds are safe.
+- **Neon** (Vercel Marketplace) provides `DATABASE_URL` (pooled, used by the app) and `DATABASE_URL_UNPOOLED`.
+- **Cloudflare R2** stores evidence through the S3 API: set `OBJECT_STORE=s3`, `S3_ENDPOINT`,
+  `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_REGION=auto`. Objects are written once
+  (`If-None-Match: *`) with a SHA-256 checksum; add an R2 bucket lock rule for WORM retention.
+- **Background work**: outbox delivery runs via Next.js `after()` once each API response is sent; timer
+  sweeps run from Vercel Cron (`/api/cron/sweeps`, authenticated with `CRON_SECRET`, daily in
+  `vercel.json` so it works on every plan; use `*/5 * * * *` on Pro) and opportunistically on traffic,
+  at most once a minute (advisory-locked).
+- `/ops` requires `OPS_BASIC_AUTH_USER` / `OPS_BASIC_AUTH_PASSWORD` in production.
+- Deployments are behind Vercel Authentication by default, so party links and the payment webhook only
+  work for logged-in team members until you add a custom domain or a protection exception.
+
 ## The 5-minute demo (spec §8)
 
 1. `npm run demo` creates the Lekki escrow (₦100,000 + 5% fee = ₦105,000) and funds it, printing the

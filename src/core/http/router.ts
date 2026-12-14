@@ -1,7 +1,7 @@
 // Framework-agnostic HTTP API (Web Request -> Response). Mounted by Next.js at /v1/* and called
 // directly by the test-suite.
 import { and, eq } from "drizzle-orm";
-import { escrows, ledgerEntries, transactions } from "../db/schema";
+import { escrows, ledgerEntries, transactions, verticalProfiles } from "../db/schema";
 import { getDb } from "../db/client";
 import { AppError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { ProfileRegistry } from "../profiles/registry";
@@ -16,6 +16,7 @@ import { assertEscrowAccess, type Actor } from "../escrow/state-machine";
 import { evidenceService } from "../evidence/service";
 import { runAllSweeps } from "../timers/sweeps";
 import { flushOutbox } from "../outbox/outbox";
+import { maybeRunSweeps } from "../timers/opportunistic";
 import { envFlag } from "../util/config";
 import { sha256Hex } from "../util/crypto";
 import { log } from "../util/log";
@@ -54,7 +55,12 @@ async function collectionLedger(escrowId: string) {
 }
 
 // ---------------------------------------------------------------- health / profiles
-route("GET", "/v1/health", "none", async () => ({ status: 200, body: { ok: true } }));
+route("GET", "/v1/health", "none", async () => {
+  // Proves the database is reachable and migrated, without exposing any data.
+  const started = Date.now();
+  const rows = await getDb().select({ id: verticalProfiles.profileId }).from(verticalProfiles).limit(1);
+  return { status: 200, body: { ok: true, database: rows.length ? "ready" : "empty", db_ms: Date.now() - started } };
+});
 
 route("GET", "/v1/profiles/:profileId/:version", "tenant_or_ops", async ({ params }) => ({
   status: 200,
@@ -229,7 +235,24 @@ function errorBody(err: AppError) {
   return { error: { code: err.code, message: err.message, details: err.details } };
 }
 
-export async function handleApiRequest(req: Request): Promise<Response> {
+/** Runs work after the response is sent. Next.js passes `after`; elsewhere it falls back to setImmediate. */
+export type Defer = (task: () => Promise<unknown>) => void;
+const defaultDefer: Defer = (task) => setImmediate(() => void task());
+
+function backgroundWork(defer: Defer) {
+  if (!envFlag("OUTBOX_INLINE_FLUSH", true)) return;
+  defer(async () => {
+    try {
+      await flushOutbox();
+      await maybeRunSweeps();
+    } catch (e) {
+      log.error("background.failed", { error: (e as Error).message });
+    }
+  });
+}
+
+export async function handleApiRequest(req: Request, opts: { defer?: Defer } = {}): Promise<Response> {
+  const defer = opts.defer ?? defaultDefer;
   const url = new URL(req.url);
   const method = req.method.toUpperCase();
   let matched: Route | undefined;
@@ -255,9 +278,7 @@ export async function handleApiRequest(req: Request): Promise<Response> {
       // Authenticated by the provider's signature over the exact bytes; no API key or Idempotency-Key.
       const raw = new Uint8Array(await req.arrayBuffer());
       const result = await matched.handler({ req, params, principal: null, body: undefined, form: null, idemKey: null, url, raw });
-      if (result.status < 300 && envFlag("OUTBOX_INLINE_FLUSH", true)) {
-        setImmediate(() => flushOutbox().catch((e) => log.error("outbox.inline_flush_failed", { error: (e as Error).message })));
-      }
+      if (result.status < 300) backgroundWork(defer);
       return json(result.status, result.body);
     }
     if (matched.auth === "party") principal = authenticateParty(req, params.id!);
@@ -292,9 +313,7 @@ export async function handleApiRequest(req: Request): Promise<Response> {
     const snake = toSnake(result.body);
     if (idem) {
       await completeIdempotent(idem.scope, idem.key, { status: result.status, body: snake });
-      if (envFlag("OUTBOX_INLINE_FLUSH", true)) {
-        setImmediate(() => flushOutbox().catch((e) => log.error("outbox.inline_flush_failed", { error: (e as Error).message })));
-      }
+      backgroundWork(defer);
     }
     return json(result.status, snake);
   } catch (err) {

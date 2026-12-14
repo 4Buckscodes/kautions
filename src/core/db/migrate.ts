@@ -7,6 +7,8 @@ const MIGRATIONS_DIR = path.resolve(process.cwd(), "db/migrations");
 /** Applies db/migrations/*.sql in lexical order, each in its own transaction, exactly once. */
 export async function migrate(pool: pg.Pool, opts: { reset?: boolean } = {}): Promise<string[]> {
   const client = await pool.connect();
+  // Two deployments building at once must not apply the same migration twice.
+  await client.query("SELECT pg_advisory_lock(727274001)");
   try {
     if (opts.reset) {
       await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
@@ -33,6 +35,7 @@ export async function migrate(pool: pg.Pool, opts: { reset?: boolean } = {}): Pr
     }
     return applied;
   } finally {
+    await client.query("SELECT pg_advisory_unlock(727274001)").catch(() => undefined);
     client.release();
   }
 }
