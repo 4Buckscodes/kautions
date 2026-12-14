@@ -23,6 +23,7 @@ export default async function OpsEscrow({ params }: { params: Promise<{ id: stri
       adjudicate={(disputeId) => adjudicateAction.bind(null, disputeId, graph.escrow.id)}
       showPartyLinks
       showRedispatch
+      showRetentionControls
     />
   );
 }

@@ -78,6 +78,15 @@ export const profileConfigSchema = z
         custom_fields_schema: z.record(z.string().regex(/^[a-z0-9_]{1,64}$/), customFieldDef),
       })
       .strict(),
+    // Optional per-profile data retention; platform defaults apply when absent.
+    retention: z
+      .object({
+        evidence_months: z.number().int().min(1).max(240),
+        personal_data_years: z.number().int().min(1).max(30),
+      })
+      .strict()
+      .refine((r) => r.evidence_months <= r.personal_data_years * 12, { message: "evidence must not outlive personal data" })
+      .optional(),
     claim_reason_taxonomy: z
       .array(z.object({ code: slotKey, label: z.string().min(1), requires_quote: z.boolean() }).strict())
       .min(1)

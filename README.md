@@ -18,7 +18,7 @@ npm run dev                          # http://localhost:3000  (ops console: /ops
 No Docker? Point `DATABASE_URL` at any Postgres 16 and set `OBJECT_STORE=local` (evidence goes to `.data/objects`).
 
 ```bash
-npm test          # 67 tests against real Postgres (TEST_DATABASE_URL, default postgres://postgres@localhost:5432/kautions_test)
+npm test          # 89 tests against real Postgres (TEST_DATABASE_URL, default postgres://postgres@localhost:5432/kautions_test)
 npm run typecheck
 npm run demo      # 5-minute live demo (pauses for the PWA + ops steps)
 npm run demo -- --auto   # same flow fully scripted over the API
@@ -42,6 +42,29 @@ npm run worker    # production background worker (timers + outbox); dev runs it 
 - `/ops` requires `OPS_BASIC_AUTH_USER` / `OPS_BASIC_AUTH_PASSWORD` in production.
 - Deployments are behind Vercel Authentication by default, so party links and the payment webhook only
   work for logged-in team members until you add a custom domain or a protection exception.
+
+## Data retention
+
+A daily job (`/api/cron/retention`, Vercel Cron, `CRON_SECRET`) removes data once an escrow has closed
+(settled, fully refunded or cancelled) **and** all its payouts have settled:
+
+| Data | Removed | How |
+|---|---|---|
+| Photos and videos | 12 months after closing | File deleted from the object store; the row, slot, size and **SHA-256 fingerprint stay** as proof |
+| Personal details | 6 years after closing | Names, phones, emails and bank details anonymised once *all* of a user's escrows are past 6 years; claim text, mediator rationale and inspection notes replaced |
+| Money records | never | Ledger, transactions and the audit trail are kept (append-only) |
+| Delivered outbox rows / idempotency keys | 30 / 7 days | Deleted |
+
+- Defaults come from `RETENTION_EVIDENCE_MONTHS` / `RETENTION_PERSONAL_DATA_YEARS`; a profile can override
+  them with a `retention: { evidence_months, personal_data_years }` block. Staff accounts are never anonymised.
+- **Legal hold**: operators can place a hold on an escrow (reason required, `POST /v1/ops/escrows/:id/retention-hold`
+  or the Data retention card in `/ops`). Nothing is removed while it is on. A hold cannot be placed after
+  personal data has been removed.
+- The audit trail never contains free text, only digests (`rationale_sha256`, `custom_fields_sha256`), so it
+  stays permanently append-only and tamper-evident. Entries written before this change keep their original text.
+- A bucket lock rule on the evidence bucket blocks deletion: set its retention to 12 months or less. The
+  deploy build reports whether deletion works (`object store delete OK`).
+- The legal retention periods for your business are a question for a lawyer; the defaults are a starting point.
 
 ## The 5-minute demo (spec §8)
 

@@ -9,6 +9,7 @@ import { cancelEscrow, createEscrow, recordInspection } from "../escrow/service"
 import { fundEscrow, startCheckout } from "../payments/collections";
 import { handleProviderWebhook, redispatchPayout } from "../payments/events";
 import { WebhookSignatureError } from "../adapters/payment";
+import { setRetentionHold } from "../retention/hold";
 import { fileClaim, respondToClaim } from "../claims/service";
 import { adjudicateDispute } from "../disputes/service";
 import { getEscrowGraph, listOpsEscrows, serializeEscrow } from "../escrow/queries";
@@ -165,6 +166,11 @@ route("POST", "/v1/ops/sweeps", "ops", async () => ({ status: 200, body: await r
 route("POST", "/v1/ops/transactions/:id/redispatch", "ops", async ({ params, body }) => ({
   status: 200,
   body: { transaction: await redispatchPayout(params.id!, ((body as { operator_id?: string } | undefined)?.operator_id) ?? null) },
+}));
+
+route("POST", "/v1/ops/escrows/:id/retention-hold", "ops", async ({ params, body }) => ({
+  status: 200,
+  body: { escrow: serializeEscrow(await setRetentionHold(params.id!, body)) },
 }));
 
 // ---------------------------------------------------------------- payment provider webhooks (signed by the provider)
