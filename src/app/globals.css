@@ -201,7 +201,6 @@ table.grid tr.row-link:hover td { background: var(--positive-surface); }
 @media (max-width: 960px) {
  .landing-hero { grid-template-columns:1fr; padding-top:1.2rem; }
  .landing-hero h1 { max-width: 14ch; }
-}
  .landing-visual { min-height:280px; }
  .steps-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .principle-panel,.party-panel { grid-template-columns:1fr; }
