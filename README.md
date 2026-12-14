@@ -27,7 +27,7 @@ npm run worker    # production background worker (timers + outbox); dev runs it 
 
 ## Deploying: Vercel + Neon + Cloudflare R2
 
-- **Vercel** project `kautions`, functions in `lhr1` (London), Node 22. `npm run vercel-build` applies
+- **Vercel** project `kautions`, functions in `iad1` (US East, in the same region as the Neon database), Node 22. `npm run vercel-build` applies
   migrations and seeds profiles before `next build` on production deploys (previews only with
   `MIGRATE_ON_PREVIEW=true`; `SEED_DEMO_DATA=true` also seeds the demo tenant). Migrations use
   `DATABASE_URL_UNPOOLED` and an advisory lock, so concurrent builds are safe.
