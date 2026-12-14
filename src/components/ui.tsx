@@ -47,10 +47,13 @@ export function Badge({ tone = "neutral", children }: { tone?: string; children:
 
 export function ProtectedBy() {
   return (
-    <div className="protected">
-      <img src="/icon.svg" width="16" height="16" alt="" aria-hidden="true" />
-      Protected by <strong>Kautions</strong>
-    </div>
+    <>
+      <div className="protected">
+        <img src="/icon.svg" width="16" height="16" alt="" aria-hidden="true" />
+        Protected by <strong>Kautions</strong>
+      </div>
+      <p className="product-credit">A product of Abundance Abodes Limited</p>
+    </>
   );
 }
 
