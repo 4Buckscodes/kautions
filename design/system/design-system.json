@@ -44,8 +44,8 @@
   },
   "lastChange": {
     "by": "Claude",
-    "at": "2026-12-14T05:27:04Z",
+    "at": "2026-12-14T09:05:44Z",
     "via": "Claude Code",
-    "note": "Added AppBar, Banner, Card, Field, Tabs, Stepper, Slider, DataTable"
+    "note": "Sun and moon icons (26 in all); evidence labels no longer break on narrow screens; synced with the app"
   }
 }

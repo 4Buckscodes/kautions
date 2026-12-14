@@ -1,6 +1,6 @@
 # Kautions design files
 
-A copy of the two design artifacts, taken on 14 Dec 2026, so the design work lives in the repo as well as on claude.ai. The artifacts stay the live versions: edit there, then refresh this copy. `docs/design-handoff.md` says what is finished and what is next.
+A copy of the two design artifacts, in sync with them as of 14 Dec 2026, 09:07 UTC, so the design work lives in the repo as well as on claude.ai. The artifacts stay the live versions: edit there, then refresh this copy. `docs/design-handoff.md` says what is finished and what is next.
 
 | Folder | Copied from |
 |---|---|

@@ -74,7 +74,8 @@
 .k-stage__note strong { font-weight: 600; }
 .k-stage__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .k-stage__panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; }
-.k-stage__head { display: flex; justify-content: space-between; gap: var(--space-2); font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.k-stage__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-2); font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.k-stage__head > span:first-child { white-space: nowrap; }
 .k-stage__time { color: var(--stage-muted); font-family: var(--font-mono); font-weight: 500; letter-spacing: 0; text-transform: none; }
 .k-stage__media { aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--radius-md); background: var(--stage-raised); color: var(--stage-muted); font-size: 13px; }
 .k-stage__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
