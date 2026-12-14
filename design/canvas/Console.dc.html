@@ -202,7 +202,9 @@ body{margin:0}
 
           <div style="display: flex; flex-direction: column; gap: var(--space-3)">
             <x-import component-from-global-scope="Kautions.Slider" label="Award to host" min="{{zero}}" max="{{held}}" step="{{step}}" value="{{award}}" currency="NGN" on-change="{{onAward}}"></x-import>
-            <x-import component-from-global-scope="Kautions.SplitBar" left-amount="{{award}}" right-amount="{{refund}}" left-label="to [Host name]" right-label="refund to [Guest name]" left-tone="awarded" right-tone="returned" size="md"></x-import>
+            <sc-if value="{{decided}}" hint-placeholder-val="{{ false }}">
+              <x-import component-from-global-scope="Kautions.SplitBar" left-amount="{{award}}" right-amount="{{refund}}" left-label="to [Host name]" right-label="refund to [Guest name]" left-tone="awarded" right-tone="returned" size="md"></x-import>
+            </sc-if>
             <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-sunken)">
               <span class="caption" style="color: var(--ink-muted)">Decision code</span>
               <span class="figure-sm">{{decision}}</span>
@@ -349,7 +351,7 @@ class Component extends DCLogic {
       yes: true, zero: 0, step: 1000, four: 4,
       held, deposit: c.deposit, claim: c.claim,
       award, refund,
-      undecided: !s.touched, open: !s.settled, settled: s.settled,
+      undecided: !s.touched, decided: s.touched, open: !s.settled, settled: s.settled,
       upholdVariant: variant(award === held),
       halfVariant: variant(award === held / 2),
       dismissVariant: variant(award === 0),

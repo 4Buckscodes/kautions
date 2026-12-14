@@ -18,10 +18,10 @@ export function PayButton({ escrowId, token, label }: { escrowId: string; token:
   }
   return (
     <>
-      <button className="btn" onClick={pay} disabled={busy}>
+      <button className="btn btn-lg" onClick={pay} disabled={busy}>
         {busy ? "Opening secure checkout…" : label}
       </button>
-      {error && <div className="alert alert-error">{error}</div>}
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
     </>
   );
 }

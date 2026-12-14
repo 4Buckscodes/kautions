@@ -1,13 +1,13 @@
 # Kautions UI/UX — handoff brief for the next agent
 
-You are taking over a design effort for Kautions, a caution-deposit custody and dispute product (see `README.md` in this repo). Work so far lives in two private claude.ai artifacts owned by the user, plus this brief. A copy of both artifacts' files, taken 14 Dec 2026, is in `design/` (see `design/README.md`): use it to build the app, but treat the artifacts as the live versions and refresh the copy after changing them.
+You are taking over a design effort for Kautions, a caution-deposit custody and dispute product (see `README.md` in this repo). Work so far lives in two private claude.ai artifacts owned by the user, plus this brief. A copy of both artifacts' files is in `design/` (see `design/README.md`), in sync with the artifacts as of 14 Dec 2026, 09:07 UTC. Treat the artifacts as the live versions and refresh the copy after changing them. The design is built into the app (see "In the app" below).
 
 ## The two artifacts
 
 | What | Link | Slug | Last version written |
 |---|---|---|---|
-| Design canvas (all screens) | https://claude.ai/artifact/HWmXfRxMaj6HBQNpmYyEQF | `85ba3aca-a95c-4d40-9e53-762912ac9a88` | `1797226248-d6d2` |
-| Design system "Kautions" | https://claude.ai/artifact/6kV7EsrownPBzeMKwtQT5L | `2e8fff50-3311-43f1-89ae-5358fc3b73ab` | `1797226040-8c9c` |
+| Design canvas (all screens) | https://claude.ai/artifact/HWmXfRxMaj6HBQNpmYyEQF | `85ba3aca-a95c-4d40-9e53-762912ac9a88` | `1797239235-2a4f` |
+| Design system "Kautions" | https://claude.ai/artifact/6kV7EsrownPBzeMKwtQT5L | `2e8fff50-3311-43f1-89ae-5358fc3b73ab` | `1797239146-257a` |
 
 The user may have edited either artifact on its page since then. Before any change: `get_artifact` or `list_files` for the live version, and `read_file` every file you will change. Never write from memory.
 
@@ -31,18 +31,36 @@ The user may have edited either artifact on its page since then. Before any chan
 | B · The Host's Welcome | `Welcome.dc.html` | Exploration, keep. |
 | C · The Sealed Receipt | `Receipt.dc.html` | Exploration, keep. |
 | D · Guest first screen | `Guest.dc.html` | **Rebuilt on the system.** Checked in the real viewer: renders, no errors. |
-| D2 · Claim filed | `Split.dc.html` | **Rebuilt on the system.** Root is 1640 (frame updated). Renders cleanly in a local harness; not yet checked in the viewer. |
-| E · Host check-in recorder | `Recorder.dc.html` | **Rebuilt on the system.** Root is 1840 (frame updated). Renders cleanly in a local harness; not yet checked in the viewer. Has an `offline` Tweak. |
-| F · Mediator review console | `Console.dc.html` | **Rebuilt on the system.** Light page with a sun/crescent toggle for dark, `expand: "fill"`, `$preview` 1440×1200, frame `h` 1200. Responsive from 1440 down to 390 (3-col → 2-col → stacked). Queue rows are selectable and drive the whole case view. All behaviours kept; renders cleanly in a local harness; not yet checked in the viewer. |
+| D2 · Claim filed | `Split.dc.html` | **Rebuilt on the system.** Root and frame 1640. Checked in the real viewer: renders, no errors. |
+| E · Host check-in recorder | `Recorder.dc.html` | **Rebuilt on the system.** Root and frame 1840. Checked in the real viewer: renders, no errors. Has an `offline` Tweak. |
+| F · Mediator review console | `Console.dc.html` | **Rebuilt on the system.** Light page with a sun/crescent toggle for dark, `expand: "fill"`, `$preview` 1440×1200, frame `h` 1200. Responsive from 1440 down to 390 (3-col → 2-col → stacked). Queue rows are selectable and drive the whole case view. All behaviours kept; the split shows only once an outcome is chosen. Checked in the real viewer: renders, no errors. |
 
-The system is installed on the canvas: files copied to `project/ds/kautions/{tokens.json,tokens.css,components/bundle.css,components/bundle.js}` and a `designSystems` record in `project/canvas.json` (`namespace: "kautions"`, version `1797226040-8c9c`). Rebuilt artboards load, right after the `support.js` line: `ds/kautions/tokens.css`, `ds/kautions/components/bundle.css`, `ds/kautions/components/bundle.js`.
+The system is installed on the canvas: files copied to `project/ds/kautions/{tokens.json,tokens.css,components/bundle.css,components/bundle.js}` and a `designSystems` record in `project/canvas.json` (`namespace: "kautions"`, version `1797239146-257a`). Rebuilt artboards load, right after the `support.js` line: `ds/kautions/tokens.css`, `ds/kautions/components/bundle.css`, `ds/kautions/components/bundle.js`.
 
-## Your tasks, in order
+## Status: design workflow complete
 
-1. ~~**Fix frame heights in `project/canvas.json`.**~~ **Done:** Split `h` 1440→1640, Recorder `h` 1760→1840; every other value untouched, no frames overlap (Console is `h` 1200 at x0/y3800).
-2. ~~**Rebuild `Console.dc.html` on the system**~~ **Done.** Light page, fluid root, `$preview` 1440×1200. Kept every behaviour: queue column, area tabs with the claimed area marked, check-in vs check-out evidence with seals and the pre-existing-defect note on the AC/TV area, host claim and guest response, case timeline, decision panel (SLA, Uphold / Split 50/50 / Dismiss presets, award slider, live split, decision code, rationale ≥ 10 chars, mediator select, ledger preview, confirm → settled state, reset). Award still starts undecided, with a "nothing chosen yet" banner and a disabled confirm. Uses `AppBar variant="console"`, `Tabs`, `EvidenceCompare`, `Badge`, `Card`, `Timeline`, `Slider currency="NGN"`, `SplitBar` (`awarded`/`returned`), `Field multiline`, `DataTable` (money + badge), `Button`. The mediator dropdown is a token-styled native `<select>` because the system has no `Select`.
-3. **Check how D2, E and F look** in the real viewer (the `anthropic-skills:artifact-emulator` skill: `emulator_type_files` → `type_files.py`, fetch `project/ds/` with `ds_files.py`, then `auto_look.py see --type-files … --project … --contract 0.2.47`; for one artboard, use a throwaway copy of the project whose `canvas.json` has `launch: {"view":"focused","file":"<board>"}`; `--click 'role=radio >> nth=0'` zooms to Fill). Fix real faults only.
-4. **Report to the user** with links to each board, and the open questions below.
+1. Frame heights fixed (Split 1640, Recorder 1840, Console 1200 at y 3840; no overlaps).
+2. Console (F) rebuilt on the system and published to the canvas.
+3. D, D2, E and F checked in the real canvas viewer: all render with the system's components mounted and no errors.
+4. The design system artifact carries the sun and moon icons (26 in all) and the evidence-label wrap fix; the canvas copy under `project/ds/kautions/` is re-copied from it.
+
+## In the app
+
+The approved screens are built into the Next.js app (branch `claude/zealous-tesla-pxnxv7`):
+
+| Design | App |
+|---|---|
+| Tokens | `src/app/kautions-tokens.css` (identical to `design/system/tokens.css`) |
+| Component styles | `src/app/kautions-components.css` (identical to `design/system/components/bundle.css`) |
+| Components | `src/components/kautions.tsx` (typed React port of `bundle.js`: Icon, Mark, Money/`formatMoney`, Badge, Seal, SplitBar, Timeline, Banner, slot labels, `timeLeft`), `src/components/kautions-client.tsx` (SplitExplainer), `src/components/evidence-tabs.tsx` |
+| D · Guest first screen | `src/app/e/[id]/page.tsx` (payer, state `CREATED`) |
+| D2 · Claim filed | `src/app/e/[id]/page.tsx` (payer, `CLAIM_PENDING_RESPONSE`) and `src/app/e/[id]/respond/` |
+| E · Host recorder | `src/app/e/[id]/inspect/` |
+| F · Mediator console | `src/components/case-file.tsx`, `src/app/ops/escrows/[id]/` (queue column, adjudication form), `src/app/demo/[id]/mediate/` |
+
+Keep them in step: a change to the system's `bundle.css` or `tokens.css` is copied over the two app files; a change to `bundle.js` is mirrored in `kautions.tsx`. `globals.css` declares the legacy colour names on `:root, [data-theme]` so they resolve per theme: declared on `:root` alone, dark screens inherit light values.
+
+Not in the app, because the backend doesn't support them yet: the SMS link-check code, a property photo on the guest screen, guests viewing check-in photos before a claim.
 
 ## How the canvas mounts components (learned the hard way)
 

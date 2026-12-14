@@ -1,0 +1,26 @@
+<!-- @dsCard group="Status" height=330 subtitle="One message that changes what the reader does next" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+body { margin: 0; padding: 24px; background: var(--ground); color: var(--ink); font-family: var(--font-sans); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 16px; }
+.cap { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var K = window.Kautions, h = React.createElement;
+var view = h('div', { className: 'col', style: { maxWidth: 440 } },
+  h(K.Banner, { tone: 'offline', title: 'No signal? Keep going.' }, 'Photos are fingerprinted and saved on this phone. They upload by themselves when you are back online.'),
+  h(K.Banner, { tone: 'neutral', title: 'Same code as in your SMS?', aside: h('span', { style: { fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: 18, letterSpacing: '0.08em' } }, 'K7\u00b742Q') }, 'Then this page is genuine.'),
+  h(K.Banner, { tone: 'danger', title: 'Mediation is past its SLA' }, 'Decide now or escalate to a senior mediator.'));
+ReactDOM.createRoot(document.getElementById('root')).render(view);
+</script>
+</body>
+</html>

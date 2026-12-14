@@ -1,0 +1,51 @@
+{
+  "v": 3,
+  "layout": "files",
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-14T05:21:39Z"
+  },
+  "title": "Kautions",
+  "namespace": "Kautions",
+  "libraries": [
+    {
+      "name": "react",
+      "version": "18"
+    },
+    {
+      "name": "react-dom",
+      "version": "18"
+    }
+  ],
+  "sections": {},
+  "groups": [
+    "Logos"
+  ],
+  "assetGroups": {
+    "Logos": {
+      "name": "Logos",
+      "tile": "l",
+      "order": [
+        "kautions-mark.svg"
+      ],
+      "files": {
+        "kautions-mark.svg": {
+          "name": "kautions-mark.svg",
+          "blob": "ae04a1067de2f7e4e04b4aa8ab46cd42",
+          "size": 390,
+          "type": "image/svg+xml"
+        }
+      }
+    }
+  },
+  "blobs": {},
+  "docs": {
+    "sections": []
+  },
+  "lastChange": {
+    "by": "Claude",
+    "at": "2026-12-14T09:05:44Z",
+    "via": "Claude Code",
+    "note": "Sun and moon icons (26 in all); evidence labels no longer break on narrow screens; synced with the app"
+  }
+}

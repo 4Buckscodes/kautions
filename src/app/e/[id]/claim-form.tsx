@@ -1,4 +1,5 @@
 "use client";
+import { formatMoney } from "@/components/kautions";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { partyPost } from "@/client/party-api";
@@ -17,7 +18,7 @@ export function ClaimForm({ escrowId, token, heldKobo, currency, reasons }: { es
   const [error, setError] = useState<string | null>(null);
   const selected = reasons.find((r) => r.code === reason)!;
   const claimKobo = Math.round(Number(amount || 0) * 100);
-  const fmt = (k: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency }).format(k / 100);
+  const fmt = (k: number) => formatMoney(k, currency);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -48,7 +49,7 @@ export function ClaimForm({ escrowId, token, heldKobo, currency, reasons }: { es
         </select>
       </label>
       <label>
-        Amount to claim (max {fmt(heldKobo)})
+        Amount to claim · at most {fmt(heldKobo)}
         <input inputMode="decimal" placeholder="40000" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} />
       </label>
       {claimKobo > 0 && claimKobo <= heldKobo && (
@@ -69,8 +70,8 @@ export function ClaimForm({ escrowId, token, heldKobo, currency, reasons }: { es
         <input type="file" accept="image/*,application/pdf" onChange={(e) => setQuote(e.target.files?.[0] ?? null)} />
       </label>
       {error && <div className="alert alert-error">{error}</div>}
-      <button className="btn" disabled={busy || claimKobo <= 0 || claimKobo > heldKobo || !description.trim()}>
-        {busy ? "Filing…" : `File claim for ${claimKobo > 0 ? fmt(claimKobo) : "…"}`}
+      <button className="btn btn-lg" disabled={busy || claimKobo <= 0 || claimKobo > heldKobo || !description.trim()}>
+        {busy ? "Filing…" : claimKobo <= 0 || claimKobo > heldKobo ? "Enter an amount to claim" : !description.trim() ? "Say what happened first" : `File claim for ${fmt(claimKobo)}`}
       </button>
     </form>
   );

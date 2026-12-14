@@ -1,0 +1,33 @@
+<!-- @dsCard group="Money" height=200 subtitle="Minor units in, the locale's own format out" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+body { margin: 0; padding: 24px; background: var(--ground); color: var(--ink); font-family: var(--font-sans); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 16px; }
+.cap { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var K = window.Kautions, h = React.createElement;
+var view = h('div', { className: 'col' },
+  h('div', { className: 'row', style: { alignItems: 'baseline', gap: 20 } },
+    h(K.Money, { amount: 10500000, size: 'xl' }),
+    h(K.Money, { amount: 6000000, size: 'lg', tone: 'positive', signed: true }),
+    h(K.Money, { amount: 4000000, size: 'lg', tone: 'caution' }),
+    h(K.Money, { amount: 500000, size: 'md', tone: 'muted' })),
+  h('div', { className: 'row', style: { gap: 20 } },
+    h('div', null, h(K.Money, { amount: 12550, currency: 'USD', locale: 'en-US' }), h('div', { className: 'cap' }, 'USD \u00b7 en-US')),
+    h('div', null, h(K.Money, { amount: 1990000, currency: 'KES', locale: 'en-KE' }), h('div', { className: 'cap' }, 'KES \u00b7 en-KE')),
+    h('div', null, h(K.Money, { amount: 45000, currency: 'EUR', locale: 'fr-FR' }), h('div', { className: 'cap' }, 'EUR \u00b7 fr-FR')),
+    h('div', null, h(K.Money, { amount: 7500, currency: 'JPY', locale: 'ja-JP' }), h('div', { className: 'cap' }, 'JPY \u00b7 ja-JP'))));
+ReactDOM.createRoot(document.getElementById('root')).render(view);
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>C · The Sealed Receipt — guest first screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#555555}
+.zig-top{height:10px;background:radial-gradient(circle at 6px 0,transparent 6px,#FFFFFF 6.5px) 0 0/12px 10px repeat-x}
+.zig-bot{height:10px;background:radial-gradient(circle at 6px 10px,transparent 6px,#FFFFFF 6.5px) 0 0/12px 10px repeat-x}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1480px; box-sizing: border-box; background: #E7E6E1; color: #111111; font-family: 'IBM Plex Sans', system-ui, sans-serif; padding: 20px 14px 28px; display: flex; flex-direction: column; gap: 18px">
+
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 0 6px">
+    <div style="font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 14px; letter-spacing: 0.18em">KAUTIONS</div>
+    <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #4A4A46">Custody notice</div>
+  </div>
+
+  <div style="display: flex; flex-direction: column">
+    <div class="zig-top"></div>
+    <div style="background: #FFFFFF; padding: 18px 20px 22px; display: flex; flex-direction: column; gap: 18px; position: relative">
+
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #5A5A55; letter-spacing: 0.06em">NO. KT-[2412-0007] · ISSUED [13 DEC 2026, 14:02 WAT]</div>
+        <h1 style="margin: 0; font-size: 26px; line-height: 1.12; letter-spacing: -0.015em; font-weight: 700">Your caution deposit, held by a neutral party.</h1>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 96px 1fr; gap: 7px 10px; font-size: 13px; border-top: 1px solid #111111; border-bottom: 1px solid #111111; padding: 12px 0">
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #5A5A55; padding-top: 2px">PAYER</div><div>[Guest name] <span style="color: #5A5A55">(you)</span></div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #5A5A55; padding-top: 2px">HOLDER</div><div>[Host name]</div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #5A5A55; padding-top: 2px">PROPERTY</div><div>[Property name], Lekki Phase 1</div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #5A5A55; padding-top: 2px">STAY</div><div>[12 – 15 Dec 2026] · 3 nights</div>
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #5A5A55; padding-top: 2px">CUSTODIAN</div><div>Kautions, via [Licensed partner bank]</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 13px">
+        <div style="display: flex; align-items: baseline; gap: 6px"><span>Caution deposit</span><span style="flex-grow: 1; border-bottom: 1px dotted #8A8A84"></span><span>100,000.00</span></div>
+        <div style="display: flex; align-items: baseline; gap: 6px"><span>Custody fee 5.0%</span><span style="flex-grow: 1; border-bottom: 1px dotted #8A8A84"></span><span>5,000.00</span></div>
+        <div style="border-top: 2px solid #111111; margin-top: 4px; padding-top: 10px; display: flex; justify-content: space-between; align-items: baseline">
+          <span style="font-weight: 700; font-size: 12px; letter-spacing: 0.06em">TOTAL NGN</span>
+          <span style="font-weight: 700; font-size: 30px; letter-spacing: -0.02em">105,000.00</span>
+        </div>
+        <div style="font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: #4A4A46">Of which 100,000.00 is returned to you under the terms below.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.12em; font-weight: 700">TERMS OF RELEASE</h2>
+        <div style="display: grid; grid-template-columns: 26px 1fr; gap: 9px 8px; font-size: 13.5px; line-height: 1.45">
+          <div style="font-family: 'IBM Plex Mono', monospace; color: {{accent}}; font-weight: 700">01</div><div>Funds sit with the custodian. The holder cannot withdraw them.</div>
+          <div style="font-family: 'IBM Plex Mono', monospace; color: {{accent}}; font-weight: 700">02</div><div>5 areas are photographed at check-in and check-out. Each photo is sealed when taken and can’t be replaced.</div>
+          <div style="font-family: 'IBM Plex Mono', monospace; color: {{accent}}; font-weight: 700">03</div><div>No claim within 48 h of check-out: full refund, automatically.</div>
+          <div style="font-family: 'IBM Plex Mono', monospace; color: {{accent}}; font-weight: 700">04</div><div>A claim holds only the amount claimed. The rest is released at once.</div>
+          <div style="font-family: 'IBM Plex Mono', monospace; color: {{accent}}; font-weight: 700">05</div><div><strong>Silence is not consent.</strong> An unanswered claim goes to a mediator, never to the holder.</div>
+          <div style="font-family: 'IBM Plex Mono', monospace; color: {{accent}}; font-weight: 700">06</div><div>A neutral Kautions mediator decides within 72 h.</div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; border: 1px solid #111111; padding: 12px">
+        <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em">EXAMPLE · CLAIM OF 40,000.00</div>
+        <div style="display: flex; height: 28px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 700">
+          <div style="flex: 60 1 0; background: #111111; color: #FFFFFF; display: flex; align-items: center; padding-left: 8px">60,000 → YOU, NOW</div>
+          <div style="flex: 40 1 0; border: 1.5px dashed {{accent}}; color: {{accent}}; display: flex; align-items: center; justify-content: center">40,000 HELD</div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #5A5A55">LINK FINGERPRINT</div>
+          <div style="font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 18px; letter-spacing: 0.08em">K7·42Q</div>
+          <div style="font-size: 12px; color: #4A4A46; line-height: 1.4; max-width: 190px">Same code as your SMS? This notice is genuine.</div>
+        </div>
+        <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true" style="transform: rotate(-12deg); flex-shrink: 0">
+          <defs><path id="sealArc" d="M52,52 m-38,0 a38,38 0 1,1 76,0 a38,38 0 1,1 -76,0"></path></defs>
+          <circle cx="52" cy="52" r="48" fill="none" stroke="{{accent}}" stroke-width="2.5"></circle>
+          <circle cx="52" cy="52" r="29" fill="none" stroke="{{accent}}" stroke-width="1.5"></circle>
+          <text fill="{{accent}}" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="700" letter-spacing="2.6"><textPath href="#sealArc">SEALED · KAUTIONS · NEUTRAL ·</textPath></text>
+          <path d="M40 52l8 8 16-17" fill="none" stroke="{{accent}}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </div>
+    </div>
+    <div class="zig-bot"></div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 10px; padding: 0 6px">
+    <a href="#" style="display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 20px; background: #111111; color: #FFFFFF; font-weight: 600; font-size: 16px; text-decoration: none">
+      <span>Accept &amp; pay NGN 105,000</span>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true"><path d="M5 12h14"></path><path d="M13 6l6 6-6 6"></path></svg>
+    </a>
+    <div style="font-size: 12px; color: #3F3F3B; line-height: 1.45; text-align: center">Paying accepts these terms. A copy of this notice is sent to you by SMS.</div>
+    <a href="#" style="display: flex; align-items: center; justify-content: center; height: 44px; font-size: 14px; font-weight: 500">Read the full terms</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C2381B","options":["#C2381B","#1F4FB5","#111111"]},"$preview":{"width":390,"height":1480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#C2381B' };
+  }
+}
+</script>
+</body>
+</html>

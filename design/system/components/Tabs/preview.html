@@ -1,0 +1,25 @@
+<!-- @dsCard group="Inputs" height=110 subtitle="Arrow keys move between tabs" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+body { margin: 0; padding: 24px; background: var(--ground); color: var(--ink); font-family: var(--font-sans); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.col { display: flex; flex-direction: column; gap: 16px; }
+.cap { font-size: 12px; line-height: 16px; color: var(--ink-muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-4); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var K = window.Kautions, h = React.createElement;
+var view = h(K.Tabs, { label: 'Evidence area', value: 'ac', items: [
+  { value: 'living', label: 'Living room' }, { value: 'bed', label: 'Bedrooms' }, { value: 'bath', label: 'Bathrooms' },
+  { value: 'kitchen', label: 'Kitchen appliances' }, { value: 'ac', label: 'AC, TV & electronics', marker: true, markerLabel: 'claimed area' }] });
+ReactDOM.createRoot(document.getElementById('root')).render(view);
+</script>
+</body>
+</html>
