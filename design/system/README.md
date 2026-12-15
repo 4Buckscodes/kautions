@@ -36,7 +36,7 @@ Kautions holds caution deposits between two parties who don't know each other, a
 
 ## Type
 
-- One family: Geist for everything, Geist Mono only for hashes, IDs and machine values (`figure-sm`). Load both from Google Fonts (`family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600`).
+- One family: Geist for everything, Geist Mono only for hashes, IDs and machine values (`figure-sm`). The app loads both through `next/font/google` at build time and self-hosts them; standalone previews can load the licensed files from `public/fonts/`. The token fallbacks are `Geist` / `Geist Mono`.
 - Headlines: `display-lg` once per screen at most; `display-md` for phone screen titles; `display-sm` for console page titles. Tight tracking is built into the styles; don't add more.
 - Body: `body` (15px) on phones, `body-sm` (13px) on operator surfaces, `body-lg` for a lead paragraph. Labels are `label`; helper text is `caption`.
 - Amounts: `figure-xl`, `figure-lg` and `figure-md` are Geist with tabular figures, so columns line up. Render them through `Money`, which applies these sizes.
@@ -57,7 +57,7 @@ Kautions holds caution deposits between two parties who don't know each other, a
 
 ## Imagery
 
-- Show the real property and the real evidence. No stock photography, illustrations of people or 3D renders.
+- Show the real property and the real evidence. No stock photography, illustrations of people or 3D renders in real subject data; the explicitly labelled demo may use a licensed illustrative photo.
 - Property photos fill the top of the party apps edge to edge; the host's photo appears as a circle beside their name.
 - Evidence images are never cropped differently between check-in and check-out, never filtered and never retouched.
 
@@ -82,6 +82,7 @@ Kautions holds caution deposits between two parties who don't know each other, a
 - `Banner`: one condition that changes what the reader does next (offline, link check, breached SLA).
 - `Card`: one topic per card; `highlight` for the single item that needs the reader next.
 - `Field`: labelled text input with a hint or an error that says what to do.
+- `Select`: native single-choice picker in the Field box, with the same label, hint and error.
 - `Tabs`: views of the same thing, such as evidence areas; mark the claimed area.
 - `Stepper`: small counts checked by hand, such as keycards.
 - `Slider`: a value in a known range, such as the award, beside a `SplitBar`.

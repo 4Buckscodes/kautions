@@ -10,9 +10,15 @@ export const Messages = {
     `Kautions: your ${formatMinor(depositKobo, p.currency)} caution deposit is secured (fee ${formatMinor(feeKobo, p.currency)}). It is held by Kautions, not the ${p.lexicon.deposit_holder}.`,
   closingRecorded: (p: ProfileConfig, heldKobo: number, deadline: Date) =>
     `Kautions: ${p.lexicon.checkout_event} recorded. Your ${formatMinor(heldKobo, p.currency)} deposit is refunded automatically after ${fmtDate(deadline)} unless the ${p.lexicon.deposit_holder} files a claim.`,
-  claimFiled: (p: ProfileConfig, releasedKobo: number, claimedKobo: number, deadline: Date, link: string) =>
-    (releasedKobo > 0 ? `Kautions: ${formatMinor(releasedKobo, p.currency)} refunded immediately. ` : "Kautions: ") +
-    `${formatMinor(claimedKobo, p.currency)} held under claim. Respond by ${fmtDate(deadline)}: ${link}`,
+  claimFiled: (p: ProfileConfig, releasedKobo: number, claimedKobo: number, deadline: Date, link: string, code: string) => {
+    const refund = releasedKobo > 0 ? `${formatMinor(releasedKobo, p.currency)} refunded immediately. ` : "";
+    const held = `${formatMinor(claimedKobo, p.currency)} held under claim.`;
+    const hours = Math.max(1, Math.ceil((deadline.getTime() - Date.now()) / 3_600_000));
+    const full = `Kautions: ${refund}${held} ${code} ${hours}h ${link}`;
+    if (full.length <= 160) return full;
+    const short = `${refund}${held} ${code} ${hours}h ${link}`;
+    return short.length <= 160 ? short : `${refund}${held} ${code} ${link}`;
+  },
   claimFiledHolder: (p: ProfileConfig, claimedKobo: number) =>
     `Kautions: your claim for ${formatMinor(claimedKobo, p.currency)} was filed. The ${p.lexicon.deposit_payer} has been notified.`,
   claimAccepted: (p: ProfileConfig, claimedKobo: number) =>

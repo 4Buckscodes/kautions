@@ -31,15 +31,17 @@ function Panel({ side, label }: { side: EvidenceSide; label: string }) {
 }
 
 /** Design F: one evidence area at a time, check-in beside check-out on the dark stage, each with its seal. */
-export function EvidenceTabs({ areas, beforeLabel, afterLabel, note, noteTitle }: { areas: EvidenceArea[]; beforeLabel: string; afterLabel: string; note?: string; noteTitle?: string }) {
+export function EvidenceTabs({ areas, beforeLabel, afterLabel, note, noteTitle, single = false }: { areas: EvidenceArea[]; beforeLabel: string; afterLabel: string; note?: string; noteTitle?: string; single?: boolean }) {
   const [on, setOn] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const area = areas[on];
   function key(e: React.KeyboardEvent, i: number) {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!d) return;
+    if (!d && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
-    const n = (i + d + areas.length) % areas.length;
+    if (e.key === "Home" || e.key === "End") { const n = e.key === "Home" ? 0 : areas.length - 1; setOn(n); list.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[n]?.focus(); return; }
+    const direction = getComputedStyle(e.currentTarget).direction === "rtl" ? -1 : 1;
+    const n = (i + d * direction + areas.length) % areas.length;
     setOn(n);
     list.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[n]?.focus();
   }
@@ -64,7 +66,7 @@ export function EvidenceTabs({ areas, beforeLabel, afterLabel, note, noteTitle }
           </button>
         ))}
       </div>
-      <section className="k-stage" id="area-panel" role="tabpanel" aria-labelledby={`area-tab-${area.key}`}>
+      <section className="k-stage" id="area-panel" role="tabpanel" tabIndex={0} aria-labelledby={`area-tab-${area.key}`}>
         {note && (
           <div className="k-stage__note" role="note">
             <Icon name="alert" size={18} />
@@ -73,9 +75,9 @@ export function EvidenceTabs({ areas, beforeLabel, afterLabel, note, noteTitle }
             </div>
           </div>
         )}
-        <div className="k-stage__grid">
+        <div className={`k-stage__grid${single ? " k-stage__grid--single" : ""}`}>
           <Panel side={area.before} label={beforeLabel} />
-          <Panel side={area.after} label={afterLabel} />
+          {!single && <Panel side={area.after} label={afterLabel} />}
         </div>
       </section>
     </div>

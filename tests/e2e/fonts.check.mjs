@@ -1,9 +1,7 @@
 // Playwright check (not part of `npm test`; needs a running dev/prod server). Usage:
 //   BASE=http://localhost:3500 node tests/e2e/fonts.check.mjs
 // Asserts: zero requests to Google Fonts hosts, Geist / Geist Mono loaded, naira sign drawn by a deliberate fallback.
-import { createRequire } from "node:module";
-import { execSync } from "node:child_process";
-const { chromium } = createRequire(import.meta.url)(execSync("npm root -g").toString().trim() + "/playwright");
+import { chromium } from "playwright";
 const BASE = process.env.BASE ?? "http://localhost:3500";
 const auth = { Authorization: "Bearer kt_test_demo_tenant_key" };
 const res = await fetch(`${BASE}/v1/escrows`, { method: "POST", headers: { ...auth, "Idempotency-Key": `fonts-${Date.now()}`, "Content-Type": "application/json" },
@@ -11,7 +9,7 @@ const res = await fetch(`${BASE}/v1/escrows`, { method: "POST", headers: { ...au
 const created = await res.json(); const id = created.id ?? created.escrow?.id;
 const g = await (await fetch(`${BASE}/v1/escrows/${id}`, { headers: auth })).json();
 const lk = new URL(g.links.payer, BASE); const payer = BASE + lk.pathname + lk.search; // link may carry another origin
-const b = await chromium.launch(); let failed = 0;
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ["--no-sandbox", "--disable-dev-shm-usage"] }); let failed = 0;
 const ok = (c, m) => { console.log(c ? "PASS" : "FAIL", m); if (!c) failed++; };
 for (const [name, url] of [["/", BASE + "/"], ["/e/<id>", payer], ["/ops", BASE + "/ops"]]) {
   const p = await (await b.newContext()).newPage(); const reqs = []; const fontFiles = [];

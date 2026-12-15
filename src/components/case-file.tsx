@@ -100,6 +100,7 @@ export async function CaseFile({
           operators={operators}
           fixedMediator={decidingAs}
           mediationDueAt={new Date(new Date(dispute.createdAt).getTime() + profile.time_windows.mediation_sla_hours * 3_600_000).toISOString()}
+          renderedAt={Date.now()}
         />
       )}
       {dispute?.resolvedAt && (
@@ -233,20 +234,20 @@ export async function CaseFile({
             {(Object.keys(checkinFields).length > 0 || Object.keys(checkoutFields).length > 0) && (
               <dl className="kv">
                 {Object.entries(checkinFields).map(([k, v]) => (
-                  <span key={`in-${k}`} style={{ display: "contents" }}>
+                  <div key={`in-${k}`} style={{ display: "contents" }}>
                     <dt>
                       {humanize(k)} ({lx.checkin_event})
                     </dt>
                     <dd>{Array.isArray(v) ? v.join("; ") : String(v)}</dd>
-                  </span>
+                  </div>
                 ))}
                 {Object.entries(checkoutFields).map(([k, v]) => (
-                  <span key={`out-${k}`} style={{ display: "contents" }}>
+                  <div key={`out-${k}`} style={{ display: "contents" }}>
                     <dt>
                       {humanize(k)} ({lx.checkout_event})
                     </dt>
                     <dd>{Array.isArray(v) ? v.join("; ") : String(v)}</dd>
-                  </span>
+                  </div>
                 ))}
               </dl>
             )}
@@ -329,7 +330,7 @@ export async function CaseFile({
 
           <section className="card stack">
             <h2 className="section-title">Ledger</h2>
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Ledger table">
               <table className="grid ledger-table">
                 <thead>
                   <tr>
@@ -365,7 +366,7 @@ export async function CaseFile({
 
           <section className="card stack">
             <h2 className="section-title">Audit trail</h2>
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Audit trail table">
               <table className="grid ledger-table">
                 <tbody>
                   {graph.audit.entries.map((a) => (

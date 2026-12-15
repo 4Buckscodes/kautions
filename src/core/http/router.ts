@@ -6,6 +6,7 @@ import { getDb } from "../db/client";
 import { AppError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { ProfileRegistry } from "../profiles/registry";
 import { cancelEscrow, createEscrow, recordInspection } from "../escrow/service";
+import { createSubject, updateSubject } from "../escrow/subject";
 import { fundEscrow, startCheckout } from "../payments/collections";
 import { handleProviderWebhook, redispatchPayout } from "../payments/events";
 import { WebhookSignatureError } from "../adapters/payment";
@@ -27,7 +28,7 @@ import { abandonIdempotent, beginIdempotent, completeIdempotent, readIdempotency
 type Auth = "tenant" | "ops" | "tenant_or_ops" | "party" | "none" | "webhook";
 type Ctx = { req: Request; params: Record<string, string>; principal: Principal | null; body: unknown; form: FormData | null; idemKey: string | null; url: URL; raw: Uint8Array | null };
 type Result = { status: number; body: unknown };
-type Route = { method: "GET" | "POST"; pattern: RegExp; keys: string[]; auth: Auth; handler: (ctx: Ctx) => Promise<Result> };
+type Route = { method: "GET" | "POST" | "PATCH"; pattern: RegExp; keys: string[]; auth: Auth; handler: (ctx: Ctx) => Promise<Result> };
 
 const routes: Route[] = [];
 function route(method: Route["method"], path: string, auth: Auth, handler: Route["handler"]) {
@@ -69,6 +70,14 @@ route("GET", "/v1/profiles/:profileId/:version", "tenant_or_ops", async ({ param
 }));
 
 // ---------------------------------------------------------------- tenant integrator surface
+route("POST", "/v1/subjects", "tenant", async ({ principal, body }) => ({
+  status: 201, body: { subject: await createSubject(tenantActor(principal), body) },
+}));
+
+route("PATCH", "/v1/subjects/:id", "tenant", async ({ principal, params, body }) => ({
+  status: 200, body: { subject: await updateSubject(tenantActor(principal), params.id!, body) },
+}));
+
 route("POST", "/v1/escrows", "tenant", async ({ principal, body }) => {
   const r = await createEscrow(tenantActor(principal), body);
   return { status: 201, body: { escrow: serializeEscrow(r.escrow), fee: r.fee } };
@@ -296,7 +305,7 @@ export async function handleApiRequest(req: Request, opts: { defer?: Defer } = {
 
     let body: unknown = undefined;
     let form: FormData | null = null;
-    if (method === "POST") {
+    if (method === "POST" || method === "PATCH") {
       const key = readIdempotencyKey(req);
       const raw = new Uint8Array(await req.arrayBuffer());
       const contentType = req.headers.get("content-type") ?? "";

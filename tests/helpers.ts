@@ -26,12 +26,12 @@ export async function resetDatabase() {
 }
 
 type CallOpts = { key?: string | null; idem?: string | null; party?: string; form?: FormData };
-export async function api(method: "GET" | "POST", path: string, body?: unknown, opts: CallOpts = {}) {
+export async function api(method: "GET" | "POST" | "PATCH", path: string, body?: unknown, opts: CallOpts = {}) {
   const headers: Record<string, string> = {};
   const key = opts.key === undefined ? TENANT_KEY : opts.key;
   if (key) headers.authorization = `Bearer ${key}`;
   if (opts.party) headers["x-party-token"] = opts.party;
-  if (method === "POST" && opts.idem !== null) headers["idempotency-key"] = opts.idem ?? randomUUID();
+  if ((method === "POST" || method === "PATCH") && opts.idem !== null) headers["idempotency-key"] = opts.idem ?? randomUUID();
   let reqBody: BodyInit | undefined;
   if (opts.form) reqBody = opts.form;
   else if (body !== undefined) {

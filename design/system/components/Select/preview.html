@@ -1,0 +1,22 @@
+<!-- @dsCard group="Inputs" height=320 subtitle="Native choice, Field label and hint" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+body { margin: 0; padding: 24px; background: var(--ground); color: var(--ink); font-family: var(--font-sans); }
+.col { display: grid; gap: 16px; max-width: 380px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var K = window.Kautions, h = React.createElement;
+var options = [{ value: 'physical', label: 'Physical damage' }, { value: 'electronics', label: 'Electronics or AC breakdown' }, { value: 'missing', label: 'Missing property inventory', disabled: true }];
+var view = h('div', { className: 'col' },
+  h(K.Select, { label: 'Reason', options: options, defaultValue: 'electronics', hint: 'Choose the reason that best matches the evidence.' }),
+  h(K.Select, { label: 'Deciding mediator', options: [{ value: '', label: 'Choose a mediator' }, { value: 'senior', label: 'Senior mediator' }], defaultValue: '', required: true, error: 'Choose a mediator before confirming.' }));
+ReactDOM.createRoot(document.getElementById('root')).render(view);
+</script>
+</body>
+</html>

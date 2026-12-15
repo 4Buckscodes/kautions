@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { RegisterServiceWorker } from "@/components/register-sw";
 
@@ -11,13 +12,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0b5d3b", width: "device-width", initialScale: 1 };
 
+const geist = Geist({ subsets: ["latin"], display: "swap", variable: "--kautions-geist" });
+const geistMono = Geist_Mono({ subsets: ["latin"], display: "swap", variable: "--kautions-geist-mono" });
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        {/* Critical face only: Latin Geist (all weights, variable). Mono and latin-ext load on demand via unicode-range. */}
-        <link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-      </head>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable}`}>
       <body>
         {children}
         <RegisterServiceWorker />

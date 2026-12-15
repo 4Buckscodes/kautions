@@ -17,7 +17,7 @@ The user may have edited either artifact on its page since then. Before any chan
 - `project/tokens.json`: source of truth. Two themes, `light` (first; operator console, dashboards, documents) and `dark` (guest and host phone apps). 32 colour tokens; identity colours come exactly from the repo's mark `public/icon.svg` (`forest #0b5d3b`, `gold #f2c14e`, `paper #f6f4ef`), plus `mint` and `night`. Semantic tokens: `ground`, `surface`, `surface-sunken`, `line`, `line-strong`, `ink`, `ink-muted`, `action`/`on-action`, `positive|caution|danger` (+ `-surface`), `fill-returned|fill-held|fill-awarded`, `stage*` (the evidence viewer, dark in every theme), `seal`. Spacing `space-1..12` + `target` 44px, radii `radius-sm..pill`, shadows, `duration-*`, `ease-standard`. 14 type styles: `display-lg/md/sm`, `title`, `body-lg/body/body-sm`, `label`, `caption`, `overline`, `figure-xl/lg/md` (Geist, tabular figures), `figure-sm` (Geist Mono, hashes only).
 - `project/tokens.css`: compiled from tokens.json in the layout the type's `format.md` gives (line 1 `/* Kautions design system — generated from tokens.json */`). If you change tokens.json, regenerate tokens.css to match exactly.
 - All 76 text/background pairs pass WCAG contrast (4.5:1 text, 3:1 marks) in both themes. Re-check after any colour change.
-- `project/components/bundle.js` (plain `React.createElement`, React 18 UMD, no build), `bundle.css` (imports Geist from Google Fonts; logical properties for RTL), `index.d.ts` (props docs).
+- `project/components/bundle.js` (plain `React.createElement`, React 18 UMD, no build), `bundle.css` (logical properties for RTL), `index.d.ts` (props docs). The repository previews also load `fonts.css`, which uses the checked-in OFL Geist mirror without a Google request.
 - Components: Button, Badge, Icon (26 icons, one grid, 1.5 stroke), Money (integer minor units → `Intl`, any currency), Seal, SplitBar, EvidenceCompare, Timeline, AppBar (carries the exact mark), Banner, Card, Field, Tabs, Stepper, Slider, DataTable. Each has `components/<Name>/README.md` and `preview.html`; `components/Cover/preview.html` is the cover.
 - `project/README.md` is the brand book: principles, voice, colour, type, spacing, motion, imagery, icons, components, localisation, accessibility, loading.
 - Logo upload: `assets/Logos/kautions-mark.svg` (blob `ae04a1067de2f7e4e04b4aa8ab46cd42`).
@@ -60,7 +60,7 @@ The approved screens are built into the Next.js app (branch `claude/zealous-tesl
 
 Keep them in step: a change to the system's `bundle.css` or `tokens.css` is copied over the two app files; a change to `bundle.js` is mirrored in `kautions.tsx`. `globals.css` declares the legacy colour names on `:root, [data-theme]` so they resolve per theme: declared on `:root` alone, dark screens inherit light values.
 
-Not in the app, because the backend doesn't support them yet: the SMS link-check code, a property photo on the guest screen, guests viewing check-in photos before a claim.
+Implemented in the app and repository design copy: party-specific SMS link-check codes (also on the linked claim response page), an optional property photo on the guest’s first screen, and a read-only payer check-in record before a claim. The linked claim SMS uses a compact signed payer-only URL. The demo’s licensed photo is bundled locally; production photos are allowlisted by exact HTTPS host.
 
 ## How the canvas mounts components (learned the hard way)
 
@@ -82,15 +82,15 @@ Edit files under `project/`, re-render previews (a local harness works: `npm i r
 - Light theme is the operator default, dark for parties; evidence always on the dark stage. The console carries a sun/crescent toggle so both themes can be demoed in one board (asked for on 14 Dec).
 - Money always as integer minor units through `Money`/`formatMoney`.
 - "Silence never counts as yes" is a headline promise (it mirrors the repo's Silence Rule).
-- Guest copy changed from "You get a sealed copy" to "Each photo is sealed", because the app doesn't yet show guests their check-in photos.
+- Guest copy says "Each photo is sealed"; the payer can now view a read-only check-in record after it is recorded. Check-out and claim evidence stay hidden until a claim exists.
 
 ## Open questions for the user
 - Keycard count starts at 2 in the recorder mock-up; the real form starts empty. 1, 2 or empty?
-- The SMS link-check code (`K7·42Q`) and the live "47h 12m left" countdown are proposals; the app doesn't do either yet.
-- Should guests get access to the sealed check-in photos (a product feature, not just copy)?
+- The link-check code is implemented as six party-specific HMAC-derived characters grouped `ABC·DEF`. The remaining proposal is a live, ticking countdown; the app currently renders remaining time on load.
+- Guest access to sealed check-in photos is implemented, with draft and cross-escrow boundaries tested.
 - Queue rows are sample data, but selecting one switches the whole case view (amounts, area, evidence hashes, timeline, SLA). Real queue wiring is still to come.
-- The system has no `Select`; the console's mediator picker is a token-styled native `<select>`. Add a proper component?
+- The repository system now includes native `Select`, mirrored in the canvas copy and React app; the real console uses the signed-in operator and does not offer a mediator picker.
 - `Icon` grew from 24 to 26 names (`sun`, `moon`) for the console's theme toggle. The repo copy has them; the claude.ai system artifact does not yet.
 
-## After the canvas: building it in the app (not started)
-Next.js 15 / React 19 app. Party PWA at `src/app/e/[id]/` (`page.tsx`, `inspect/recorder.tsx`, `respond/`, `claim-form.tsx`), ops console at `src/app/ops/` (`escrows/[id]/page.tsx`, `adjudication-form.tsx`), styles in `src/app/globals.css`, shared bits in `src/components/ui`. Plan: port `tokens.css` and the components to TSX under `src/components/kautions/`, replace `globals.css`, take labels from the profile lexicon (`profiles/short_stay_ng/1.0.0.json`), keep the offline evidence queue logic, add Storybook or a visual-regression check. Run `npm run typecheck` and `npm test`. Develop on branch `claude/zealous-tesla-pxnxv7`; don't open a PR unless the user asks.
+## App implementation (repository copy)
+Next.js 15 / React 19 app. Party PWA at `src/app/e/[id]/` (`page.tsx`, `inspect/recorder.tsx`, `respond/`, `claim-form.tsx`), ops console at `src/app/ops/` (`escrows/[id]/page.tsx`, `adjudication-form.tsx`), styles in `src/app/globals.css`, shared bits in `src/components/ui`. The token and component styles are mirrored in `src/app/`, and the typed components live in `src/components/kautions.tsx`. Profile labels come from `profiles/short_stay_ng/1.0.0.json`. The offline evidence queue remains in place. Run `npm run typecheck`, `npm test` and the browser checks under `tests/e2e/`. The private claude.ai artifacts were not published from this checkout.

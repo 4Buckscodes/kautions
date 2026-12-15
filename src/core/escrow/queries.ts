@@ -20,10 +20,11 @@ import { ProfileRegistry } from "../profiles/registry";
 import type { ProfileConfig } from "../profiles/schema";
 import { escrowAccountBalances, escrowLedgerTotals } from "../ledger/ledger";
 import { verifyAuditChain } from "../audit/audit";
-import { partyLink, signedMediaPath } from "../access";
+import { linkCode, partyLink, signedMediaPath } from "../access";
 import { assertEscrowAccess, type Actor } from "./state-machine";
 import { dueDates, policyFor } from "../retention/policy";
 import { feeBreakdown } from "./service";
+import { subjectAttributes } from "./subject";
 
 const HOUR = 3_600_000;
 
@@ -57,9 +58,21 @@ export async function getEscrowGraph(actor: Actor, escrowId: string) {
 
   const party = (id: string) => {
     const u = partyRows.find((p) => p.id === id);
-    return u ? { id: u.id, full_name: u.fullName, phone: actor.kind === "party" ? undefined : u.phone } : { id };
+    const code = actor.kind === "party" ? undefined : linkCode(escrow.id, id);
+    return u ? { id: u.id, full_name: u.fullName, phone: actor.kind === "party" ? undefined : u.phone, link_code: code } : { id, link_code: code };
   };
   const inspectionType = new Map(inspections.map((i) => [i.id, i.recordType]));
+  const payerBeforeClaim = actor.kind === "party" && actor.userId === escrow.payerId && claimRows.length === 0;
+  const visibleInspections = payerBeforeClaim ? inspections.filter((i) => i.recordType === "CHECK_IN") : inspections;
+  const visibleEvidence = evidence.filter((e) => {
+    if (actor.kind !== "party") return true;
+    if (e.inspectionId) {
+      const phase = inspectionType.get(e.inspectionId);
+      return phase === "CHECK_IN" || (phase === "CHECK_OUT" && (!payerBeforeClaim || actor.userId === escrow.holderId));
+    }
+    // Drafts are private; claim/counter evidence is shared only after a claim exists.
+    return !!e.claimId && claimRows.some((c) => c.id === e.claimId);
+  });
 
   return {
     escrow: serializeEscrow(escrow),
@@ -73,10 +86,10 @@ export async function getEscrowGraph(actor: Actor, escrowId: string) {
       evidence_schema: profile.evidence_schema,
       claim_reason_taxonomy: profile.claim_reason_taxonomy,
     },
-    subject: subject ? { id: subject.id, title: subject.title, city: subject.city, external_ref: subject.externalRef, attributes: subject.attributesJson } : null,
+    subject: subject ? { id: subject.id, title: subject.title, city: subject.city, external_ref: subject.externalRef, attributes: subjectAttributes(subject.attributesJson, actor.kind === "party") } : null,
     payer: party(escrow.payerId),
     holder: party(escrow.holderId),
-    inspections: inspections.map((i) => ({
+    inspections: visibleInspections.map((i) => ({
       id: i.id,
       record_type: i.recordType,
       recorded_by: i.recordedBy,
@@ -84,7 +97,7 @@ export async function getEscrowGraph(actor: Actor, escrowId: string) {
       server_ts: i.serverTs,
       payload: i.payloadJson,
     })),
-    evidence: evidence.map((e) => ({
+    evidence: visibleEvidence.map((e) => ({
       id: e.id,
       slot_key: e.slotKey,
       phase: e.inspectionId ? inspectionType.get(e.inspectionId) : e.claimId ? (e.uploaderId === escrow.holderId ? "CLAIM" : "COUNTER") : "UNATTACHED",
@@ -120,13 +133,22 @@ export async function getEscrowGraph(actor: Actor, escrowId: string) {
         !evidence.some((e) => e.claimId === c.id && e.slotKey === "quote"),
     })),
     disputes: disputeRows,
-    transactions: txRows,
+    transactions: actor.kind === "party" ? txRows.map((t) => ({
+      ...t,
+      psspTxRef: (t.txType === "COLLECTION" && actor.userId === escrow.payerId) || t.recipientId === actor.userId ? t.psspTxRef : null,
+      failureReason: t.recipientId === actor.userId ? t.failureReason : null,
+    })) : txRows,
     ledger: { entries: ledger, totals, balanced: totals.debit === totals.credit, accounts: await escrowAccountBalances(db, escrow.id) },
-    audit: { entries: audit, chain },
+    audit: { entries: actor.kind === "party" ? audit.map((a) => ({ ...a, payloadJson: {} })) : audit, chain },
     links:
       actor.kind === "party"
         ? undefined
-        : { payer: partyLink(escrow.id, escrow.payerId), holder: partyLink(escrow.id, escrow.holderId) },
+        : {
+          payer: partyLink(escrow.id, escrow.payerId), holder: partyLink(escrow.id, escrow.holderId),
+          payer_link_code: linkCode(escrow.id, escrow.payerId), holder_link_code: linkCode(escrow.id, escrow.holderId),
+          payer_link: { url: partyLink(escrow.id, escrow.payerId), link_code: linkCode(escrow.id, escrow.payerId) },
+          holder_link: { url: partyLink(escrow.id, escrow.holderId), link_code: linkCode(escrow.id, escrow.holderId) },
+        },
   };
 }
 

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { partyPost } from "@/client/party-api";
 import { uploadNow } from "@/client/evidence-queue";
@@ -12,6 +12,10 @@ export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: {
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const contestButton = useRef<HTMLButtonElement>(null);
+  const acceptButton = useRef<HTMLButtonElement>(null);
+  const lastMode = useRef<"CONTEST" | "ACCEPT">("CONTEST");
+  const back = () => { setMode(null); requestAnimationFrame(() => (lastMode.current === "CONTEST" ? contestButton : acceptButton).current?.focus()); };
 
   async function send(action: "ACCEPT" | "CONTEST") {
     setBusy(true);
@@ -34,10 +38,10 @@ export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: {
       </h2>
       {mode === null && (
         <div className="actions">
-          <button className="btn btn-lg" onClick={() => setMode("CONTEST")}>
+          <button ref={contestButton} className="btn btn-lg" onClick={() => { lastMode.current = "CONTEST"; setMode("CONTEST"); }}>
             <Icon name="scale" size={20} /> Contest this claim
           </button>
-          <button className="btn btn-secondary" onClick={() => setMode("ACCEPT")}>
+          <button ref={acceptButton} className="btn btn-secondary" onClick={() => { lastMode.current = "ACCEPT"; setMode("ACCEPT"); }}>
             Accept the {amount} claim
           </button>
           <span className="caption">Contesting costs you nothing. A Kautions mediator rules from the photos.</span>
@@ -47,7 +51,7 @@ export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: {
         <>
           <label>
             Why do you disagree?
-            <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. The TV was already damaged at check-in" />
+            <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. The TV was already damaged at check-in" />
           </label>
           <label>
             <span>
@@ -59,7 +63,7 @@ export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: {
             <button className="btn btn-lg" disabled={busy || !text.trim()} onClick={() => send("CONTEST")}>
               {busy ? "Sending…" : !text.trim() ? "Say why you disagree first" : "Send to a Kautions mediator"}
             </button>
-            <button className="btn btn-quiet" disabled={busy} onClick={() => setMode(null)}>
+            <button className="btn btn-quiet" disabled={busy} onClick={back}>
               Back
             </button>
           </div>
@@ -71,10 +75,10 @@ export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: {
             {amount} will be paid to the {holderLabel.toLowerCase()}. This cannot be undone.
           </p>
           <div className="actions">
-            <button className="btn btn-lg" disabled={busy} onClick={() => send("ACCEPT")}>
+            <button autoFocus className="btn btn-lg" disabled={busy} onClick={() => send("ACCEPT")}>
               {busy ? "Sending…" : `Accept and release ${amount}`}
             </button>
-            <button className="btn btn-quiet" disabled={busy} onClick={() => setMode(null)}>
+            <button className="btn btn-quiet" disabled={busy} onClick={back}>
               Back
             </button>
           </div>

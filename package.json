@@ -20,6 +20,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "node tests/e2e/handoff.check.mjs",
+    "test:fonts": "node tests/e2e/fonts.check.mjs",
     "vercel-build": "tsx scripts/vercel-build.ts"
   },
   "dependencies": {
@@ -34,6 +36,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@types/node": "^20.19.43",
@@ -41,6 +44,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "drizzle-kit": "^0.31.11",
+    "playwright": "^1.66.0",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^3.2.4"

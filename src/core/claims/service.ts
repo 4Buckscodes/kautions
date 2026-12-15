@@ -9,7 +9,7 @@ import { Postings, recordTransaction } from "../ledger/ledger";
 import { recordAuditLog } from "../audit/audit";
 import { Outbox } from "../outbox/outbox";
 import { attachToClaim } from "../evidence/service";
-import { partyLink } from "../access";
+import { linkCode, smsClaimLink } from "../access";
 import { parse } from "../escrow/service";
 import { assertActingUser, assertState, lockEscrow, transition, type Actor } from "../escrow/state-machine";
 import { Messages } from "../escrow/messages";
@@ -118,8 +118,8 @@ export async function fileClaim(actor: Actor, escrowId: string, body: unknown) {
       held_balance_kobo: claimedKobo,
       response_deadline_at: responseDeadline.toISOString(),
     });
-    const link = partyLink(escrow.id, escrow.payerId, "/respond");
-    await Outbox.sms(tx, updated, escrow.payerId, "claim.filed", Messages.claimFiled(profile, uncontestedKobo, claimedKobo, responseDeadline, link));
+    const link = smsClaimLink(escrow.id);
+    await Outbox.sms(tx, updated, escrow.payerId, "claim.filed", Messages.claimFiled(profile, uncontestedKobo, claimedKobo, responseDeadline, link, linkCode(escrow.id, escrow.payerId)));
     await Outbox.sms(tx, updated, escrow.holderId, "claim.filed.holder", Messages.claimFiledHolder(profile, claimedKobo));
 
     return {

@@ -1,29 +1,63 @@
 /* Kautions service worker: offline app shell + Background Sync replay of queued evidence.
  * Queue records live in IndexedDB (idb-keyval's default "keyval-store"/"keyval" store) under keys
  * "kautions:ev:<uuid>" and are written by src/client/evidence-queue.ts. */
-const CACHE = "kautions-shell-v4";
+const CACHE = "kautions-shell-v9";
 const SYNC_TAG = "kautions-evidence-sync";
 const PREFIX = "kautions:ev:";
+const FONTS = ["/fonts/geist-latin-wght-normal.woff2", "/fonts/geist-mono-latin-wght-normal.woff2"];
+const sameOrigin = (u) => { try { const url = new URL(u, self.location.origin); return url.origin === self.location.origin ? url : null; } catch { return null; } };
+const asset = (u) => u.pathname.startsWith("/_next/static/") || u.pathname.startsWith("/fonts/") || u.pathname === "/icon.svg" || u.pathname === "/manifest.webmanifest" || u.pathname.startsWith("/brand/") || ["/demo/subject-photo.jpg", "/demo/subject-photo-480.webp", "/demo/subject-photo-960.webp"].includes(u.pathname);
+const page = (u) => u.pathname === "/" || u.pathname.startsWith("/e/");
+const inflight = new Map();
+async function cacheUrl(cache, u, force = false) {
+  if (inflight.has(u)) return inflight.get(u);
+  if (!force && await cache.match(u, { ignoreVary: true })) return;
+  const work = (async () => { const res = await fetch(u); if (res.ok) await cache.put(u, res); })();
+  inflight.set(u, work);
+  try { await work; } finally { inflight.delete(u); }
+}
+async function cachedPage(req) {
+  const cache = await caches.open(CACHE);
+  const exact = await cache.match(req, { ignoreVary: true });
+  if (exact) return exact;
+  const url = new URL(req.url);
+  if (req.mode !== "navigate" || !page(url)) return undefined;
+  const keys = await cache.keys();
+  const candidate = keys.find((k) => { const u = new URL(k.url); return u.pathname === url.pathname && u.searchParams.get("t") === url.searchParams.get("t") && !u.searchParams.has("_rsc"); });
+  return candidate ? cache.match(candidate, { ignoreVary: true }) : undefined;
+}
 
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("install", (e) => { e.waitUntil(Promise.allSettled(FONTS.map((u) => caches.open(CACHE).then((c) => cacheUrl(c, u))))); self.skipWaiting(); });
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  for (const key of await caches.keys()) if (key.startsWith("kautions-shell-") && key !== CACHE) await caches.delete(key);
+  await self.clients.claim();
+})()));
 
 // Network-first for same-origin GET pages/assets, falling back to cache when offline.
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/v1/") || url.pathname.startsWith("/media/") || url.pathname.startsWith("/ops")) return;
+  if (!asset(url) && !page(url)) return;
+  // Next/font emits hashed /_next/static/media/*.woff2 URLs. They are immutable; cache-first also
+  // covers subsequent offline visits. The first visit primes them through the registration handshake.
+  if (url.pathname.startsWith("/_next/static/media/") && /\.woff2$/.test(url.pathname)) {
+    event.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); event.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy))); }
+      return res;
+    })));
+    return;
+  }
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res.ok) {
+        if (res.ok && !req.headers.has("rsc") && !url.searchParams.has("_rsc")) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+          event.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy)));
         }
         return res;
       })
-      .catch(() => caches.match(req).then((hit) => hit || new Response("Offline", { status: 503 }))),
+      .catch(() => cachedPage(req).then((hit) => hit || new Response("Offline", { status: 503, headers: { "x-kautions-offline": "1" } }))),
   );
 });
 
@@ -32,6 +66,13 @@ self.addEventListener("sync", (event) => {
 });
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "kautions-sync") event.waitUntil(syncQueue());
+  if (event.data?.type === "kautions-prime-fonts" && Array.isArray(event.data.urls)) {
+    event.waitUntil((async () => {
+      const cache = await caches.open(CACHE);
+      await Promise.allSettled(event.data.urls.filter((u) => { const url = sameOrigin(u); return url && (asset(url) || page(url)); }).map((u) => cacheUrl(cache, u, page(new URL(u, self.location.origin)))));
+      event.ports[0]?.postMessage({ type: "kautions-prime-done" });
+    })());
+  }
 });
 
 function idb() {

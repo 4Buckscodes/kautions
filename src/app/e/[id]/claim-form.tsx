@@ -1,5 +1,5 @@
 "use client";
-import { formatMoney } from "@/components/kautions";
+import { formatMoney, Select } from "@/components/kautions";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { partyPost } from "@/client/party-api";
@@ -38,16 +38,7 @@ export function ClaimForm({ escrowId, token, heldKobo, currency, reasons }: { es
 
   return (
     <form className="stack" onSubmit={submit}>
-      <label>
-        Reason
-        <select value={reason} onChange={(e) => setReason(e.target.value)}>
-          {reasons.map((r) => (
-            <option key={r.code} value={r.code}>
-              {r.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Select id="claim-reason" label="Reason" value={reason} onChange={setReason} options={reasons.map((r) => ({ value: r.code, label: r.label }))} />
       <label>
         Amount to claim · at most {fmt(heldKobo)}
         <input inputMode="decimal" placeholder="40000" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} />
