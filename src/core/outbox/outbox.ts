@@ -85,14 +85,15 @@ export async function flushOutbox(opts: { limit?: number; db?: Db } = {}): Promi
       const due = await tx
         .select()
         .from(outboxEvents)
-        .where(and(eq(outboxEvents.status, "PENDING"), lte(outboxEvents.nextAttemptAt, new Date())))
+        // Defaults and retries use PostgreSQL time; app clocks can differ or truncate microseconds.
+        .where(and(eq(outboxEvents.status, "PENDING"), lte(outboxEvents.nextAttemptAt, sql`clock_timestamp()`)))
         .orderBy(sql`CASE WHEN ${outboxEvents.kind} = 'PAYOUT' THEN 0 ELSE 1 END`, outboxEvents.id)
         .limit(opts.limit ?? 50)
         .for("update", { skipLocked: true });
       if (due.length === 0) return [];
       await tx
         .update(outboxEvents)
-        .set({ attempts: sql`${outboxEvents.attempts} + 1`, nextAttemptAt: new Date(Date.now() + LEASE_SECONDS * 1000) })
+        .set({ attempts: sql`${outboxEvents.attempts} + 1`, nextAttemptAt: sql`clock_timestamp() + ${LEASE_SECONDS} * interval '1 second'` })
         .where(inArray(outboxEvents.id, due.map((d) => d.id)));
       return due;
     });
@@ -102,7 +103,7 @@ export async function flushOutbox(opts: { limit?: number; db?: Db } = {}): Promi
         if (ev.kind === "WEBHOOK") await deliverWebhook(db, ev);
         else if (ev.kind === "NOTIFICATION") await deliverNotification(db, ev);
         else await dispatchPayout(db, ev);
-        await db.update(outboxEvents).set({ status: "DONE", processedAt: new Date(), lastError: null }).where(eq(outboxEvents.id, ev.id));
+        await db.update(outboxEvents).set({ status: "DONE", processedAt: sql`clock_timestamp()`, lastError: null }).where(eq(outboxEvents.id, ev.id));
         delivered++;
       } catch (err) {
         const attempts = ev.attempts + 1;
@@ -115,7 +116,7 @@ export async function flushOutbox(opts: { limit?: number; db?: Db } = {}): Promi
           .set({
             status: dead ? "FAILED" : "PENDING",
             lastError: (err as Error).message.slice(0, 2000),
-            nextAttemptAt: new Date(Date.now() + backoffMs(attempts)),
+            nextAttemptAt: sql`clock_timestamp() + ${backoffMs(attempts)} * interval '1 millisecond'`,
           })
           .where(eq(outboxEvents.id, ev.id));
       }

@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { jobRuns } from "@/core/db/schema";
+import { jobRuns, outboxEvents } from "@/core/db/schema";
 import { getJobStatuses, pruneJobRuns, runTracked, safeErrorMessage, STALE_RUNNING_MS } from "@/core/jobs/runs";
 import { runRetention } from "@/core/retention/job";
 import { GET as cronSweeps } from "@/app/api/cron/sweeps/route";
 import { GET as cronRetention } from "@/app/api/cron/retention/route";
 import { log } from "@/core/util/log";
+import { flushOutbox } from "@/core/outbox/outbox";
 import { db, resetDatabase } from "./helpers";
 
 const SECRET = "test-cron-secret-0123456789";
@@ -116,6 +117,23 @@ describe("cron routes", () => {
     expect(sw!.summaryJson).toMatchObject({ refunded: 0, escalated: 0 });
     expect(re).toMatchObject({ status: "SUCCESS", trigger: "cron" });
     expect(re!.summaryJson).toMatchObject({ errors: 0, evidenceFiles: 0, jobRunsDeleted: 0 });
+  });
+});
+
+describe("outbox scheduling", () => {
+  it("uses the database clock so immediately due rows are not skipped by app-clock skew or timestamp precision", async () => {
+    const [row] = await db().insert(outboxEvents).values({ kind: "NOTIFICATION", eventType: "clock-test", payloadJson: { channel: "ops", text: "clock" } }).returning();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2000-01-01T00:00:00Z"));
+    try {
+      expect(await flushOutbox()).toEqual({ delivered: 1, failed: 0 });
+      expect((await db().select().from(outboxEvents).where(eq(outboxEvents.id, row!.id)))[0]).toMatchObject({ status: "DONE", attempts: 1 });
+      const [retry] = await db().insert(outboxEvents).values({ kind: "NOTIFICATION", eventType: "clock-retry", payloadJson: { channel: "sms", user_id: "00000000-0000-4000-8000-000000000001", text: "clock" } }).returning();
+      expect(await flushOutbox()).toEqual({ delivered: 0, failed: 1 });
+      const failed = (await db().select().from(outboxEvents).where(eq(outboxEvents.id, retry!.id)))[0]!;
+      expect(failed).toMatchObject({ status: "PENDING", attempts: 1 });
+      expect(failed.nextAttemptAt.getFullYear()).toBeGreaterThan(2000);
+    } finally { vi.useRealTimers(); }
   });
 });
 
