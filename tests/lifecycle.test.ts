@@ -116,7 +116,7 @@ describe("5-minute demo scenario (spec section 8) end to end", () => {
     expect(graph.body.transactions.every((t: { status: string }) => t.status === "SUCCESS")).toBe(true);
     expect(payment.clearingBalanceKobo).toBe(500_000); // only Kautions' fee remains with the PSP
 
-    const events = (await db().select().from(outboxEvents).where(and(eq(outboxEvents.escrowId, id), eq(outboxEvents.kind, "WEBHOOK")))).map((e) => e.eventType);
+    const events = (await db().select().from(outboxEvents).where(and(eq(outboxEvents.escrowId, id), eq(outboxEvents.kind, "WEBHOOK"))).orderBy(outboxEvents.id)).map((e) => e.eventType);
     expect(events).toEqual(["escrow.funded", "checkin.recorded", "checkout.recorded", "claim.filed", "claim.responded", "dispute.opened", "escrow.released"]);
   });
 });

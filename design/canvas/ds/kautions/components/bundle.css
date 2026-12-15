@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap");
-
 /* Kautions components. Every value comes from tokens.css; layout uses logical properties so RTL mirrors. */
 .k-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .k-icon { display: inline-block; flex-shrink: 0; vertical-align: middle; }
@@ -73,6 +71,7 @@
 .k-stage__note .k-icon { color: var(--stage-caution); margin-top: 1px; }
 .k-stage__note strong { font-weight: 600; }
 .k-stage__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.k-stage__grid--single { grid-template-columns: minmax(0, 1fr); }
 .k-stage__panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; }
 .k-stage__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-2); font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
 .k-stage__head > span:first-child { white-space: nowrap; }
@@ -156,6 +155,11 @@
 .k-field__hint { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 16px; color: var(--ink-muted); }
 .k-field--error .k-field__box { border-color: var(--danger); }
 .k-field--error .k-field__hint { color: var(--danger); }
+
+/* Select: native control, Field label/hint/error and the platform's option menu. */
+.k-select__control { width: 100%; min-height: var(--target); cursor: pointer; color-scheme: inherit; }
+.k-select__control:disabled { cursor: not-allowed; color: var(--ink-muted); }
+.k-select__control option { background: var(--surface); color: var(--ink); }
 
 /* Tabs */
 .k-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }

@@ -80,8 +80,8 @@
   --duration-base: 200ms;
   --duration-slow: 1200ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --font-sans: Geist, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: var(--kautions-geist, Geist), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--kautions-geist-mono, "Geist Mono"), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 .display-lg { font-family: var(--font-sans); font-size: 44px; line-height: 48px; font-weight: 600; letter-spacing: -0.03em; }
 .display-md { font-family: var(--font-sans); font-size: 32px; line-height: 36px; font-weight: 600; letter-spacing: -0.025em; }

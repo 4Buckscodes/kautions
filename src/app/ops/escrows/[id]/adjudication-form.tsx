@@ -1,7 +1,7 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type { ActionResult } from "../../actions";
-import { formatMoney, Money, SplitBar } from "@/components/kautions";
+import { formatMoney, Money, Select, SplitBar } from "@/components/kautions";
 
 type Op = { id: string; fullName: string; role: string };
 export type AdjudicationInput = {
@@ -24,12 +24,13 @@ type Props = {
   /** Real ops: the signed-in operator decides; no picker. Omitted for the demo and the transitional shared login. */
   fixedMediator?: Op;
   mediationDueAt: string;
+  renderedAt: number;
 };
 
 const ROLE: Record<string, string> = { OPERATOR: "Mediator", SENIOR_OPERATOR: "Senior mediator", ADMIN: "Admin" };
 
-function timeLeft(deadline: string): { text: string; overdue: boolean; usedPct: number } {
-  const ms = new Date(deadline).getTime() - Date.now();
+function timeLeft(deadline: string, now: number): { text: string; overdue: boolean; usedPct: number } {
+  const ms = new Date(deadline).getTime() - now;
   if (ms <= 0) return { text: "Past SLA", overdue: true, usedPct: 100 };
   const h = Math.floor(ms / 3_600_000);
   const m = Math.floor((ms % 3_600_000) / 60_000);
@@ -50,12 +51,14 @@ export function AdjudicationForm(p: Props) {
   const [rationale, setRationale] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
+  const [now, setNow] = useState(p.renderedAt);
+  useEffect(() => { setNow(Date.now()); const timer = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer); }, []);
   const held = p.heldKobo;
   const step = Math.max(Math.round(held / 40 / 100) * 100, 100);
   const holderKobo = award === null ? 0 : Math.min(Math.max(award, 0), held);
   const payerKobo = held - holderKobo;
   const decision = award === null ? null : payerKobo === 0 ? "UPHELD_CLAIMANT" : holderKobo === 0 ? "DISMISSED_CLAIMANT" : "SPLIT_CUSTOM";
-  const sla = timeLeft(p.mediationDueAt);
+  const sla = timeLeft(p.mediationDueAt, now);
   const hasWhy = rationale.trim().length >= 10;
   const ready = decision !== null && hasWhy && !!mediator && !pending;
   const label = pending
@@ -165,16 +168,8 @@ export function AdjudicationForm(p: Props) {
           </strong>
         </div>
       ) : (
-        <label>
-          Deciding mediator
-          <select value={mediator} onChange={(e) => setMediator(e.target.value)}>
-            {eligible.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.fullName} · {ROLE[o.role] ?? o.role}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select id="deciding-mediator" label="Deciding mediator" value={mediator} onChange={setMediator}
+          options={eligible.map((o) => ({ value: o.id, label: `${o.fullName} · ${ROLE[o.role] ?? o.role}` }))} />
       )}
       {fixedBlocked && (
         <div className="alert alert-warn" role="status">

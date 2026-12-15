@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Kautions","components":[{"name":"Button"},{"name":"Badge"},{"name":"Icon"},{"name":"Money"},{"name":"Seal"},{"name":"SplitBar"},{"name":"EvidenceCompare"},{"name":"Timeline"},{"name":"AppBar"},{"name":"Banner"},{"name":"Card"},{"name":"Field"},{"name":"Tabs"},{"name":"Stepper"},{"name":"Slider"},{"name":"DataTable"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Kautions","components":[{"name":"Button"},{"name":"Badge"},{"name":"Icon"},{"name":"Money"},{"name":"Seal"},{"name":"SplitBar"},{"name":"EvidenceCompare"},{"name":"Timeline"},{"name":"AppBar"},{"name":"Banner"},{"name":"Card"},{"name":"Field"},{"name":"Select"},{"name":"Tabs"},{"name":"Stepper"},{"name":"Slider"},{"name":"DataTable"}]} */
 (function () {
   var React = window.React;
   var h = React.createElement;
@@ -153,7 +153,7 @@
       p.note
         ? h('div', { className: 'k-stage__note', role: 'note' }, h(Icon, { name: 'alert', size: 18 }), h('div', null, h('strong', null, p.noteTitle || 'Noted at check-in: '), p.note))
         : null,
-      h('div', { className: 'k-stage__grid' }, EvidencePanel(p.before, p.beforeLabel || 'Check-in'), EvidencePanel(p.after, p.afterLabel || 'Check-out'))
+      h('div', { className: cx('k-stage__grid', p.single && 'k-stage__grid--single') }, EvidencePanel(p.before, p.beforeLabel || 'Check-in'), p.single ? null : EvidencePanel(p.after, p.afterLabel || 'Check-out'))
     );
   }
 
@@ -226,6 +226,21 @@
         p.prefix ? h('span', { className: 'k-field__affix' }, p.prefix) : null,
         p.multiline ? h('textarea', Object.assign({ rows: p.rows || 3 }, ctrl)) : h('input', Object.assign({ type: p.type || 'text' }, ctrl)),
         p.suffix ? h('span', { className: 'k-field__affix' }, p.suffix) : null),
+      p.error || p.hint ? h('div', { id: hintId, className: 'k-field__hint' }, p.error ? h(Icon, { name: 'alert', size: 14, strokeWidth: 2 }) : null, h('span', null, p.error || p.hint)) : null);
+  }
+
+  function Select(p) {
+    var auto = React.useId();
+    var id = p.id || auto;
+    var hintId = id + '-hint';
+    return h('div', { className: cx('k-field', 'k-select', p.error && 'k-field--error', p.className) },
+      h('label', { className: 'k-field__label', htmlFor: id }, p.label, p.optional ? h('span', { className: 'k-field__opt' }, 'Optional') : null),
+      h('div', { className: 'k-field__box' }, h('select', {
+        id: id, name: p.name, className: 'k-field__control k-select__control', value: p.value, defaultValue: p.defaultValue,
+        required: p.required, disabled: p.disabled, 'aria-invalid': p.error ? 'true' : undefined,
+        'aria-describedby': p.hint || p.error ? hintId : undefined,
+        onChange: p.onChange ? function (e) { p.onChange(e.target.value, e); } : undefined
+      }, (p.options || []).map(function (o) { return h('option', { key: o.value, value: o.value, disabled: o.disabled }, o.label); }))),
       p.error || p.hint ? h('div', { id: hintId, className: 'k-field__hint' }, p.error ? h(Icon, { name: 'alert', size: 14, strokeWidth: 2 }) : null, h('span', null, p.error || p.hint)) : null);
   }
 
@@ -317,7 +332,7 @@
   window.Kautions = {
     Button: Button, Badge: Badge, Icon: Icon, Money: Money, Seal: Seal,
     SplitBar: SplitBar, EvidenceCompare: EvidenceCompare, Timeline: Timeline,
-    AppBar: AppBar, Banner: Banner, Card: Card, Field: Field, Tabs: Tabs, Stepper: Stepper, Slider: Slider, DataTable: DataTable,
+    AppBar: AppBar, Banner: Banner, Card: Card, Field: Field, Select: Select, Tabs: Tabs, Stepper: Stepper, Slider: Slider, DataTable: DataTable,
     formatMoney: formatMoney
   };
 })();

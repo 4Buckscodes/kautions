@@ -1,12 +1,15 @@
 // Demo/seed data. Lives outside src/core because it is vertical-specific (Layer B data only).
 import fs from "node:fs/promises";
 import path from "node:path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { subjectsOfDeposit, tenants, users, verticalProfiles } from "@/core/db/schema";
 import { getDb } from "@/core/db/client";
 import { parseProfile } from "@/core/profiles/registry";
 import { hashApiKey } from "@/core/http/auth";
 import { canonicalJson } from "@/core/util/crypto";
+
+import { DEMO_PHOTO_URL } from "@/demo-photo";
+export { DEMO_PHOTO_URL } from "@/demo-photo";
 
 export const DEMO = {
   tenantId: "5d1a0000-0000-4000-8000-000000000001",
@@ -78,8 +81,11 @@ export async function seedDemo(opts: { tenantApiKey?: string; webhookUrl?: strin
       externalRef: "LEKKI-PH1-2BR-001",
       title: "Lekki Phase 1 · 2-Bedroom Serviced Apartment",
       city: "Lagos",
-      attributesJson: { bedrooms: 2, bathrooms: 2, address_area: "Lekki Phase 1" },
+      attributesJson: { bedrooms: 2, bathrooms: 2, address_area: "Lekki Phase 1", photo_url: DEMO_PHOTO_URL },
     })
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: subjectsOfDeposit.id,
+      set: { attributesJson: sql`CASE WHEN ${subjectsOfDeposit.attributesJson} ? 'photo_url' THEN ${subjectsOfDeposit.attributesJson} ELSE ${subjectsOfDeposit.attributesJson} || ${JSON.stringify({ photo_url: DEMO_PHOTO_URL })}::jsonb END` },
+    });
   return { apiKey };
 }

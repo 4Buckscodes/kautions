@@ -1,9 +1,9 @@
 /**
  * Kautions design-system components (design/system), ported to typed React.
  * Class names match src/app/kautions-components.css, which is the design system's own stylesheet.
- * Server-safe: no hooks. Interactive pieces live in kautions-client.tsx.
+ * Server-safe: only React's ID hook is used; stateful pieces live in kautions-client.tsx.
  */
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
@@ -63,6 +63,19 @@ export function Icon({ name, size = 20, strokeWidth = 1.5, label, className }: {
 /** The Kautions geometric K app mark. Its colours remain fixed across themes. */
 export function Mark({ size = 22 }: { size?: number }) {
   return <img src="/icon.svg" width={size} height={size} alt="" aria-hidden="true" className="k-mark" />;
+}
+
+export function AppBar({ variant = "phone", product, children, className }: { variant?: "phone" | "overlay" | "console"; product?: string; children?: ReactNode; className?: string }) {
+  return (
+    <div className={cx("k-appbar", `k-appbar--${variant}`, className)}>
+      <div className="k-appbar__brand">
+        <Mark size={variant === "console" ? 24 : 22} />
+        <span className="k-appbar__word">Kautions</span>
+        {product && <span className="k-appbar__product">{product}</span>}
+      </div>
+      {children && <div className="k-appbar__slot">{children}</div>}
+    </div>
+  );
 }
 
 /** Minor units in, the currency's own decimals and the locale's format out; `.00` hidden on whole amounts. */
@@ -166,6 +179,44 @@ export function Banner({ tone = "neutral", icon, title, aside, children }: { ton
         {children && <div className="k-banner__body">{children}</div>}
       </div>
       {aside && <div className="k-banner__aside">{aside}</div>}
+    </div>
+  );
+}
+
+export type SelectOption = { value: string; label: ReactNode; disabled?: boolean };
+export type SelectProps = {
+  label: ReactNode;
+  options: SelectOption[];
+  value?: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  hint?: ReactNode;
+  error?: ReactNode;
+  optional?: boolean;
+  required?: boolean;
+  disabled?: boolean;
+  name?: string;
+  id?: string;
+  className?: string;
+};
+
+/** Native select inside the same accessible Field box as text inputs. */
+export function Select({ label, options, value, defaultValue, onChange, hint, error, optional, required, disabled, name, id, className }: SelectProps) {
+  const auto = useId();
+  const controlId = id ?? auto;
+  const hintId = `${controlId}-hint`;
+  return (
+    <div className={cx("k-field", "k-select", !!error && "k-field--error", className)}>
+      <label className="k-field__label" htmlFor={controlId}>
+        {label}{optional && <span className="k-field__opt">Optional</span>}
+      </label>
+      <div className="k-field__box">
+        <select id={controlId} name={name} className="k-field__control k-select__control" value={value} defaultValue={defaultValue} required={required} disabled={disabled}
+          aria-invalid={error ? true : undefined} aria-describedby={hint || error ? hintId : undefined} onChange={onChange ? (e) => onChange(e.target.value) : undefined}>
+          {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
+        </select>
+      </div>
+      {(error || hint) && <div id={hintId} className="k-field__hint">{error && <Icon name="alert" size={14} strokeWidth={2} />}<span>{error || hint}</span></div>}
     </div>
   );
 }

@@ -7,7 +7,7 @@ export type IconName =
   | 'message' | 'search' | 'globe' | 'sun' | 'moon';
 
 export interface IconProps {
-  /** One of the 24 names in the Kautions set. */
+  /** One of the 26 names in the Kautions set. */
   name: IconName;
   /** Pixel size of the square. Default 20. */
   size?: number;
@@ -109,6 +109,8 @@ export interface EvidenceCompareProps {
   area?: string;
   before: EvidenceSide;
   after: EvidenceSide;
+  /** Show only the before panel, for a read-only opening record. */
+  single?: boolean;
   /** Defaults 'Check-in' / 'Check-out'; pass the profile's lexicon. */
   beforeLabel?: string;
   afterLabel?: string;
@@ -184,6 +186,25 @@ export interface FieldProps {
   className?: string;
 }
 
+export interface SelectOption { value: string; label: ReactNode; disabled?: boolean; }
+export interface SelectProps {
+  label: ReactNode;
+  options: SelectOption[];
+  value?: string;
+  defaultValue?: string;
+  /** Called with the selected value (and the native event in the artifact bundle). */
+  onChange?: (value: string, event?: Event) => void;
+  hint?: ReactNode;
+  /** Replaces the hint and marks the select invalid. */
+  error?: ReactNode;
+  optional?: boolean;
+  required?: boolean;
+  disabled?: boolean;
+  name?: string;
+  id?: string;
+  className?: string;
+}
+
 export interface TabItem { value: string; label: ReactNode; marker?: boolean; markerLabel?: string; }
 export interface TabsProps {
   items: TabItem[];
@@ -246,6 +267,7 @@ export declare function AppBar(props: AppBarProps): JSX.Element;
 export declare function Banner(props: BannerProps): JSX.Element;
 export declare function Card(props: CardProps): JSX.Element;
 export declare function Field(props: FieldProps): JSX.Element;
+export declare function Select(props: SelectProps): JSX.Element;
 export declare function Tabs(props: TabsProps): JSX.Element;
 export declare function Stepper(props: StepperProps): JSX.Element;
 export declare function Slider(props: SliderProps): JSX.Element;

@@ -34,7 +34,7 @@ export function assertState(escrow: Escrow, expected: EscrowState): void {
 /** Who is calling. Tenants act for their own escrows; parties act via capability links; ops sees all. */
 export type Actor =
   | { kind: "tenant"; tenantId: string }
-  | { kind: "party"; escrowId: string; userId: string }
+  | { kind: "party"; escrowId: string; userId: string; claimToken?: string }
   | { kind: "ops" }
   | { kind: "system" };
 

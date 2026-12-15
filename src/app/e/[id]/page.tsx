@@ -2,10 +2,13 @@ import Link from "next/link";
 import { loadPartyView } from "./party";
 import { PartyShell } from "./shell";
 import { fmt, fmtDate, StateBadge } from "@/components/ui";
-import { Banner, Icon, Money, SplitBar, Timeline, timeLeft, type Step } from "@/components/kautions";
+import { Banner, Icon, Money, slotLabel, SplitBar, Timeline, timeLeft, type Step } from "@/components/kautions";
 import { SplitExplainer } from "@/components/kautions-client";
 import { ClaimForm } from "./claim-form";
 import { PayButton } from "./pay-button";
+import { linkCode } from "@/core/access";
+import { EvidenceTabs, type EvidenceArea } from "@/components/evidence-tabs";
+import { demoPhotoSource } from "@/demo-photo";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +25,7 @@ const initials = (full: string | undefined) =>
 export default async function EscrowHome({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string }> }) {
   const { id } = await params;
   const { t } = await searchParams;
-  const { graph, role, token } = await loadPartyView(id, t);
+  const { graph, role, token, userId } = await loadPartyView(id, t);
   const { escrow, profile, subject } = graph;
   const lx = profile.lexicon;
   const cur = escrow.currency;
@@ -53,8 +56,8 @@ export default async function EscrowHome({ params, searchParams }: { params: Pro
         kicker={`${lx.deposit_payer} · caution deposit`}
         title={`Hi ${firstName(payerName, "there")}, your ${fmt(escrow.amount_kobo, cur)} comes back to you.`}
         sub={`Kautions holds it for the stay, not ${holderFirst}. If the place is left as you found it, it’s yours again ${claimHours} hours after you leave.`}
-      >
-        <section className="card host-line">
+        photo={typeof subject?.attributes.photo_url === "string" ? { url: demoPhotoSource(subject.attributes.photo_url), alt: `${subject.title}${subject.city ? `, ${subject.city}` : ""}` } : undefined}
+        host={<section className="card host-line">
           <span className="avatar" aria-hidden>
             {initials(holderName)}
           </span>
@@ -65,8 +68,8 @@ export default async function EscrowHome({ params, searchParams }: { params: Pro
               {subject?.city ? `, ${subject.city}` : ""}
             </div>
           </div>
-        </section>
-
+        </section>}
+      >
         <section className="card stack" style={{ gap: "var(--space-4)" }}>
           <div>
             <div className="caption">You pay today</div>
@@ -86,6 +89,10 @@ export default async function EscrowHome({ params, searchParams }: { params: Pro
             {holderFirst} can’t touch it while it’s held.
           </Banner>
         </section>
+
+        <Banner tone="neutral" icon="message" title="Same code as in your SMS?" aside={<code className="link-code">{linkCode(id, userId)}</code>}>
+          Then this page is genuine.
+        </Banner>
 
         {paymentPending && <Banner tone="neutral" icon="clock" title="Confirming your payment">This page updates once the bank confirms it.</Banner>}
 
@@ -152,6 +159,14 @@ export default async function EscrowHome({ params, searchParams }: { params: Pro
     ? `${holderFirst} made a claim. Your ${fmt(released, cur)} is already coming back.`
     : (subject?.title ?? lx.subject);
   const sub = claimPendingForPayer ? undefined : `${subject?.city ?? ""} · You are the ${me}`;
+  const checkin = graph.inspections.find((i) => i.record_type === "CHECK_IN");
+  const checkinFields = (checkin?.payload as { custom_fields?: Record<string, unknown> } | undefined)?.custom_fields ?? {};
+  const defects = Array.isArray(checkinFields.pre_existing_defects) ? checkinFields.pre_existing_defects.filter((v): v is string => typeof v === "string") : [];
+  const keycards = typeof checkinFields.keycard_count === "number" ? checkinFields.keycard_count : undefined;
+  const recordAreas: EvidenceArea[] = profile.evidence_schema.checkin_required_slots.map((slot) => {
+    const e = graph.evidence.find((x) => x.slot_key === slot && x.phase === "CHECK_IN");
+    return { key: slot, label: slotLabel(slot), before: e ? { url: e.url, contentType: e.content_type, time: fmtDate(e.captured_at), hash: e.sha256, purged: e.purged } : null, after: null };
+  });
 
   return (
     <PartyShell title={title} sub={sub} kicker={claimPendingForPayer ? `Claim filed · ${fmtDate(claim.createdAt)}` : undefined}>
@@ -264,6 +279,18 @@ export default async function EscrowHome({ params, searchParams }: { params: Pro
             size="md"
           />
           {dispute.rationale && <p className="caption" style={{ fontSize: "0.85rem", margin: 0 }}>“{dispute.rationale}”</p>}
+        </section>
+      )}
+
+      {role === "payer" && checkin && (
+        <section className="card stack" aria-labelledby="checkin-record-title">
+          <h2 id="checkin-record-title" className="section-title">{lx.checkin_event} record</h2>
+          <p className="caption" style={{ margin: 0 }}>A read-only copy, sealed when recorded. You can view it; you can’t change it.</p>
+          <dl className="kv">
+            {keycards !== undefined && <><dt>Keycards handed over</dt><dd>{keycards}</dd></>}
+            <dt>Pre-existing defects</dt><dd>{defects.length ? defects.join("; ") : "None recorded"}</dd>
+          </dl>
+          <EvidenceTabs areas={recordAreas} beforeLabel={lx.checkin_event} afterLabel={lx.checkout_event} single />
         </section>
       )}
 

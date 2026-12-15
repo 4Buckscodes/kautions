@@ -1,15 +1,16 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { claims, disputes, type Claim, type Escrow } from "../db/schema";
+import { claims, disputes, smsClaimTokens, type Claim, type Escrow } from "../db/schema";
 import { withTx, type Tx } from "../db/client";
-import { ForbiddenError, InvalidStateTransitionError, NotFoundError, ValidationError } from "../errors";
+import { ForbiddenError, InvalidStateTransitionError, NotFoundError, UnauthorizedError, ValidationError } from "../errors";
 import { ProfileRegistry } from "../profiles/registry";
 import type { ProfileConfig } from "../profiles/schema";
 import { Postings, recordTransaction } from "../ledger/ledger";
 import { recordAuditLog } from "../audit/audit";
 import { Outbox } from "../outbox/outbox";
 import { attachToClaim } from "../evidence/service";
-import { partyLink } from "../access";
+import { linkCode, smsClaimLink } from "../access";
+import { newSmsClaimToken, revokeSmsClaimTokenInTx, verifySmsClaimToken } from "./sms-tokens";
 import { parse } from "../escrow/service";
 import { assertActingUser, assertState, lockEscrow, transition, type Actor } from "../escrow/state-machine";
 import { Messages } from "../escrow/messages";
@@ -75,6 +76,8 @@ export async function fileClaim(actor: Actor, escrowId: string, body: unknown) {
         responseDeadlineAt: responseDeadline,
       })
       .returning();
+    const smsToken = newSmsClaimToken(claim!.id);
+    await tx.insert(smsClaimTokens).values({ claimId: claim!.id, tokenHash: smsToken.hash, expiresAt: responseDeadline });
     const evidence = await attachToClaim(tx, { escrowId: escrow.id, claimId: claim!.id, evidenceIds: input.evidence_ids, uploaderId: input.filer_id });
 
     // 3. Immediate partial release of the uncontested balance
@@ -118,8 +121,8 @@ export async function fileClaim(actor: Actor, escrowId: string, body: unknown) {
       held_balance_kobo: claimedKobo,
       response_deadline_at: responseDeadline.toISOString(),
     });
-    const link = partyLink(escrow.id, escrow.payerId, "/respond");
-    await Outbox.sms(tx, updated, escrow.payerId, "claim.filed", Messages.claimFiled(profile, uncontestedKobo, claimedKobo, responseDeadline, link));
+    const link = smsClaimLink(smsToken.token);
+    await Outbox.sms(tx, updated, escrow.payerId, "claim.filed", Messages.claimFiled(profile, uncontestedKobo, claimedKobo, responseDeadline, link, linkCode(escrow.id, escrow.payerId)));
     await Outbox.sms(tx, updated, escrow.holderId, "claim.filed.holder", Messages.claimFiledHolder(profile, claimedKobo));
 
     return {
@@ -127,6 +130,7 @@ export async function fileClaim(actor: Actor, escrowId: string, body: unknown) {
       escrow: updated,
       partial_release: partialRelease,
       quote_outstanding: reason.requires_quote && !evidence.some((e) => e.slotKey === "quote"),
+      sms_link: link,
     };
   });
 }
@@ -156,6 +160,7 @@ export async function respondToClaim(actor: Actor, claimId: string, body: unknow
   const input = parse(respondInput, body);
   return withTx(async (tx) => {
     const { claim, escrow } = await lockClaim(tx, claimId, actor);
+    if (actor.kind === "party" && actor.claimToken && !await verifySmsClaimToken(actor.claimToken, { escrowId: escrow.id, claimId: claim.id }, tx)) throw new UnauthorizedError("Invalid or expired claim link token");
     if (actor.kind === "party" && actor.userId !== escrow.payerId) throw new ForbiddenError("Only the deposit payer can respond to a claim");
     if (claim.state !== "FILED") throw new InvalidStateTransitionError(`Claim is ${claim.state}`);
     assertState(escrow, "CLAIM_PENDING_RESPONSE");
@@ -165,6 +170,7 @@ export async function respondToClaim(actor: Actor, claimId: string, body: unknow
     const profile = await ProfileRegistry.load(escrow.profileId, escrow.profileVersion, tx);
     const counter = await attachToClaim(tx, { escrowId: escrow.id, claimId: claim.id, evidenceIds: input.counter_evidence_ids, uploaderId: escrow.payerId });
     const now = new Date();
+    await revokeSmsClaimTokenInTx(tx, claim.id, now);
 
     if (input.action === "ACCEPT") {
       const [c] = await tx

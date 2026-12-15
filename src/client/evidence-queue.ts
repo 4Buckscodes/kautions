@@ -96,7 +96,7 @@ async function syncFromPage() {
 }
 
 /** Online-only immediate upload (claim photos, quotes, counter-evidence). Returns the evidence id. */
-export async function uploadNow(escrowId: string, token: string, slotKey: string, file: Blob): Promise<string> {
+export async function uploadNow(escrowId: string, token: string, slotKey: string, file: Blob, claimId?: string): Promise<string> {
   const id = crypto.randomUUID();
   const form = new FormData();
   form.set("file", file, slotKey);
@@ -104,7 +104,8 @@ export async function uploadNow(escrowId: string, token: string, slotKey: string
   form.set("sha256", await sha256Hex(file));
   form.set("evidence_id", id);
   form.set("captured_at", new Date().toISOString());
-  const res = await fetch(`/v1/party/escrows/${escrowId}/evidence`, {
+  const path = claimId ? `/v1/party/escrows/${escrowId}/claims/${claimId}/evidence` : `/v1/party/escrows/${escrowId}/evidence`;
+  const res = await fetch(path, {
     method: "POST",
     headers: { "x-party-token": token, "idempotency-key": `ev-${id}` },
     body: form,

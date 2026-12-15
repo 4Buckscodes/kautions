@@ -8,3 +8,4 @@ export const dynamic = "force-dynamic";
 const handle = (req: Request) => handleApiRequest(req, { defer: (task) => after(task) });
 export const GET = handle;
 export const POST = handle;
+export const PATCH = handle;

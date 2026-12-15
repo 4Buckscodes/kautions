@@ -43,9 +43,9 @@
     "sections": []
   },
   "lastChange": {
-    "by": "Claude",
-    "at": "2026-12-14T09:05:44Z",
-    "via": "Claude Code",
-    "note": "Sun and moon icons (26 in all); evidence labels no longer break on narrow screens; synced with the app"
+    "by": "Arena",
+    "at": "2026-12-15T00:00:00Z",
+    "via": "Arena Agent Mode",
+    "note": "Native Select, single evidence view and self-hosted font fallbacks; repository copy only, private artifacts not published"
   }
 }

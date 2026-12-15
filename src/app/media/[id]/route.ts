@@ -23,7 +23,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   return new Response(Buffer.from(obj.bytes), {
     headers: {
       "content-type": item.contentType,
-      "cache-control": "private, max-age=600",
+      "cache-control": "private, no-store",
+      "referrer-policy": "no-referrer",
       "x-content-sha256": item.sha256Hash,
       "x-content-type-options": "nosniff",
     },

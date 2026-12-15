@@ -22,13 +22,26 @@ pg.types.setTypeParser(20, (v) => {
 type Holder = { pool: pg.Pool; db: Db; url: string };
 const g = globalThis as unknown as { __kautionsDb?: Holder };
 
+/** pg treats these legacy sslmode aliases as verify-full unless libpq compatibility is explicitly requested. */
+export function normalizeConnectionString(value: string): string {
+  const aliases = new Set(["prefer", "require", "verify-ca"]);
+  const params = (value.split("?", 2)[1] ?? "").split("&");
+  const keyOf = (part: string) => { try { return decodeURIComponent(part.split("=", 1)[0]!).toLowerCase(); } catch { return ""; } };
+  const hasCompat = params.some((part) => keyOf(part) === "uselibpqcompat");
+  if (hasCompat) return value;
+  return value.replace(/([?&])([^&#=]+)=([^&#]*)/g, (match, separator: string, key: string, raw: string) => {
+    if (keyOf(`${key}=`) !== "sslmode" || !aliases.has(raw.toLowerCase())) return match;
+    return `${separator}${key}=verify-full`;
+  });
+}
+
 export function getDb(): Db {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set (see .env.example)");
   if (g.__kautionsDb && g.__kautionsDb.url === url) return g.__kautionsDb.db;
   const onVercel = Boolean(process.env.VERCEL);
   const pool = new pg.Pool({
-    connectionString: url,
+    connectionString: normalizeConnectionString(url),
     max: Number(process.env.DB_POOL_MAX ?? (onVercel ? 5 : 10)),
     idleTimeoutMillis: onVercel ? 5_000 : 30_000,
   });

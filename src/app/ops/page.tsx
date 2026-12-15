@@ -69,6 +69,7 @@ export default async function OpsQueue({ searchParams }: { searchParams: Promise
         </Link>
       </form>
 
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Escrow queue table">
       <table className="grid">
         <thead>
           <tr>
@@ -144,6 +145,7 @@ export default async function OpsQueue({ searchParams }: { searchParams: Promise
           ))}
         </tbody>
       </table>
+      </div>
     </>
   );
 }

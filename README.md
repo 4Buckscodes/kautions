@@ -16,14 +16,17 @@ npm run dev                          # http://localhost:3000  (ops console: /ops
 ```
 
 No Docker? Point `DATABASE_URL` at any Postgres 16 and set `OBJECT_STORE=local` (evidence goes to `.data/objects`).
+Next/font builds use the checked-in OFL-licensed Geist mirror by default; no Google request is made at runtime or build time. `NEXT_FONT_GOOGLE_MOCKED_RESPONSES` can override the mirror if needed.
 
 ```bash
-npm test          # 89 tests against real Postgres (TEST_DATABASE_URL, default postgres://postgres@localhost:5432/kautions_test)
+npm test          # Vitest against real Postgres (TEST_DATABASE_URL, default postgres://postgres@localhost:5432/kautions_test)
 npm run typecheck
 npm run demo      # 5-minute live demo (pauses for the PWA + ops steps)
 npm run demo -- --auto   # same flow fully scripted over the API
 npm run worker    # production background worker (timers + outbox); dev runs it in-process
 ```
+
+Browser checks (after seeding and starting the dev server): `npx playwright install chromium`, then `npm run test:e2e` and `npm run test:fonts`. Set `BASE` if the server is not on port 3000 and `CHROMIUM` if using an existing Chromium binary. The handoff check writes screenshots and `report.json` to `/tmp/kautions-handoff-screens` by default (`SCREENSHOTS` overrides it). The offline check verifies that private party HTML and tokens are never cached and that offline navigation shows only a generic shell with fonts. `npm audit --audit-level=high` is also run in CI.
 
 ## Deploying: Vercel + Neon + Cloudflare R2
 
@@ -165,14 +168,23 @@ endpoints need `KAUTIONS_OPS_API_KEY`.
 
 | | |
 |---|---|
-| `POST /v1/escrows` · `GET /v1/escrows/:id` | tenant |
+| `POST /v1/subjects` · `PATCH /v1/subjects/:id` | tenant; optional `attributes_json.photo_url` (HTTPS, exact `ALLOWED_PHOTO_HOSTS`, otherwise ignored) |
+| `POST /v1/escrows` · `GET /v1/escrows/:id` | tenant; GET also accepts the operator key |
 | `POST /v1/escrows/:id/{fund,cancel,evidence,check-in,check-out,claims}` | tenant (`evidence` is multipart: `file`, `slot_key`, `sha256`, `uploader_id`, `captured_at`) |
 | `POST /v1/claims/:id/respond` | tenant |
+| `POST /v1/claims/:id/revoke-sms-link` | tenant (own claim) or operator; idempotent revocation of the claim SMS link |
+| `POST /v1/ops/claims/:id/revoke-sms-link` | operator; same idempotent revocation |
 | `POST /v1/escrows/:id/checkout` | tenant (hosted checkout; also `/v1/party/escrows/:id/checkout` for the payer's link) |
 | `POST /v1/disputes/:id/adjudicate` · `GET /v1/ops/escrows` · `POST /v1/ops/sweeps` · `POST /v1/ops/transactions/:id/redispatch` | operator (shared `KAUTIONS_OPS_API_KEY`, no personal identity) |
 | `POST /v1/webhooks/psp` | payment provider (signature-authenticated) |
 | `GET /v1/profiles/:id/:version` | tenant / operator |
 | `/v1/party/escrows/:id/...` | party link token (`X-Party-Token`), used by the PWA |
+
+Escrow graph `links` keeps the existing `payer` / `holder` URL strings and adds `payer_link_code` / `holder_link_code`. It also exposes `links.payer_link` / `links.holder_link` as `{ "url": "…", "link_code": "ABC·DEF" }`; `payer.link_code` and `holder.link_code` mirror those values. Each is six unambiguous characters grouped `ABC·DEF` (the separator is only for readability). Include the matching code in the SMS you send; it is deterministic, party-specific and derived from `APP_SECRET`, with no stored state. Claim SMS uses a compact payer-only `/s/<token>` link (128 random bits; only the SHA-256 digest is stored). It expires at the claim response deadline, is revoked on response/silence escalation or explicitly through the API, and redirects to the response page without issuing a permanent party token. The tenant claim-filing response includes `claim_sms_link`; it is not returned to the holder’s party API. The production message fits in 160 characters. Old permanent `/s/` links are intentionally not accepted. The tenant/ops graph still returns the canonical invitation URLs. Party graph responses do not expose the other party’s link or phone; settled dispute decisions and financial facts are visible, while mediator identity, escalation flags and the other party’s provider references are redacted. The payer sees sealed check-in evidence after recording, and check-out/claim evidence only once a claim exists.
+
+Subject creation requires an active `profile_id` (or an active tenant default); subject profile and holder references are immutable after creation. The service worker caches only public assets and a generic offline shell: private HTML, RSC, API and evidence are network-only, and older shell caches are removed on activation.
+
+The demo subject uses a licensed Unsplash photo by [Clay Banks](https://unsplash.com/@claybanks) ([photo](https://unsplash.com/photos/a-living-room-filled-with-furniture-and-a-large-window-KjkZqlBayFc), [license](https://unsplash.com/license)); it is illustrative, not a photo of a real Lekki listing. The demo serves a cropped local copy for reliable/offline rendering; production tenant URLs remain subject to `ALLOWED_PHOTO_HOSTS`. Set `ALLOWED_PHOTO_HOSTS=images.unsplash.com` to display the seeded photo; configure your own exact hostnames for real tenants.
 
 Webhooks: `escrow.funded`, `checkin.recorded`, `checkout.recorded`, `claim.filed`, `claim.responded`,
 `dispute.opened`, `escrow.released`, signed `X-Signature: sha256=<hmac>`.
@@ -239,6 +251,6 @@ Set `NOTIFICATION_PROVIDER=termii` plus:
 - WhatsApp and Dojah adapters (interfaces exist; only mocks are implemented). Termii SMS and Paystack are implemented but not yet exercised against live APIs.
 - Automatic refund of duplicate payments (flagged for ops; refund via the Paystack dashboard for now).
 - Final cash-out ledger leg (settlement clearing → bank) when a transfer settles.
-- Real operator identity: the console's mediator picker is a demo stand-in behind basic auth.
+- The operator console uses named accounts; the mediator picker remains only for the public demo and the transitional shared-password fallback.
 - Party links don't expire; evidence media URLs expire after 15 minutes.
 - The S3/MinIO object store path is implemented but was not exercised in CI (tests use the local store).
