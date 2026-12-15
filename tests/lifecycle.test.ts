@@ -42,7 +42,7 @@ describe("5-minute demo scenario (spec section 8) end to end", () => {
     );
 
     // Step 3: check-in / check-out through the party (PWA) surface
-    const hTok = holderToken(id);
+    const hTok = await holderToken(id);
     const ids: string[] = [];
     for (const slot of ["living_room", "bedrooms", "bathrooms", "kitchen_appliances", "ac_tv_electronics"]) {
       const bytes = fakeImage(slot);
@@ -80,7 +80,7 @@ describe("5-minute demo scenario (spec section 8) end to end", () => {
     expect(partial!.status).toBe("SUCCESS");
 
     // Step 5: payer contests via their link → IN_MEDIATION → mediator splits ₦30k / ₦10k
-    const resp = await api("POST", `/v1/party/escrows/${id}/claims/${claim.body.claim.id}/respond`, { action: "CONTEST", rebuttal_text: "TV was defective at check-in" }, { key: null, party: payerToken(id) });
+    const resp = await api("POST", `/v1/party/escrows/${id}/claims/${claim.body.claim.id}/respond`, { action: "CONTEST", rebuttal_text: "TV was defective at check-in" }, { key: null, party: await payerToken(id) });
     expect(resp.status).toBe(200);
     expect(resp.body.escrow.state).toBe("IN_MEDIATION");
     const disputeId = resp.body.dispute.id as string;
@@ -140,7 +140,7 @@ describe("claim responses", () => {
 
   it("the holder cannot respond to their own claim via the party link", async () => {
     const { escrow, claim } = await setupPendingClaim();
-    const r = await api("POST", `/v1/party/escrows/${escrow.id}/claims/${claim.id}/respond`, { action: "ACCEPT" }, { key: null, party: holderToken(escrow.id) });
+    const r = await api("POST", `/v1/party/escrows/${escrow.id}/claims/${claim.id}/respond`, { action: "ACCEPT" }, { key: null, party: await holderToken(escrow.id) });
     expect(r.status).toBe(403);
   });
 
@@ -268,9 +268,9 @@ describe("API security", () => {
   it("party links are bound to one escrow and cannot be forged", async () => {
     const a = await createFundedEscrow();
     const b = await createFundedEscrow();
-    expect((await api("GET", `/v1/party/escrows/${a.id}`, undefined, { key: null, party: payerToken(a.id) })).status).toBe(200);
-    expect((await api("GET", `/v1/party/escrows/${b.id}`, undefined, { key: null, party: payerToken(a.id) })).status).toBe(401);
-    const forged = `${DEMO.holderId}.${payerToken(a.id).split(".")[1]}`;
+    expect((await api("GET", `/v1/party/escrows/${a.id}`, undefined, { key: null, party: await payerToken(a.id) })).status).toBe(200);
+    expect((await api("GET", `/v1/party/escrows/${b.id}`, undefined, { key: null, party: await payerToken(a.id) })).status).toBe(401);
+    const forged = (await payerToken(a.id)).replace(DEMO.payerId, DEMO.holderId);
     expect((await api("GET", `/v1/party/escrows/${a.id}`, undefined, { key: null, party: forged })).status).toBe(401);
   });
 
@@ -287,13 +287,13 @@ describe("API security", () => {
     expect(r.body.error.code).toBe("CryptographicHashMismatchError");
 
     const evId = crypto.randomUUID();
-    const send = () => {
+    const send = async () => {
       const f = new FormData();
       f.set("file", new Blob([bytes], { type: "image/png" }), "x.png");
       f.set("slot_key", "living_room");
       f.set("sha256", sha256(bytes));
       f.set("evidence_id", evId);
-      return api("POST", `/v1/party/escrows/${e.id}/evidence`, undefined, { key: null, party: holderToken(e.id), form: f });
+      return api("POST", `/v1/party/escrows/${e.id}/evidence`, undefined, { key: null, party: await holderToken(e.id), form: f });
     };
     const [first, second] = [await send(), await send()];
     expect(first.status).toBe(201);

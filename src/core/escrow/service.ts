@@ -13,6 +13,7 @@ import { Outbox } from "../outbox/outbox";
 import { attachToInspection } from "../evidence/service";
 import { assertActingUser, assertState, lockEscrow, transition, type Actor } from "./state-machine";
 import { Messages } from "./messages";
+import { issuePartyInvitations } from "./invitations";
 
 const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "must be a UUID");
 const MAX_DEPOSIT_KOBO = 1_000_000_000_000; // 10bn in major units; keeps fee math inside 2^53
@@ -69,6 +70,7 @@ export async function createEscrow(actor: Extract<Actor, { kind: "tenant" }>, bo
         state: "CREATED",
       })
       .returning();
+    await issuePartyInvitations(tx, row!);
     await recordAuditLog(tx, {
       escrowId: row!.id,
       actorId: null,

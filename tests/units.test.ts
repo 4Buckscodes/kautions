@@ -7,7 +7,7 @@ import { MockKycAdapter } from "@/core/adapters/kyc";
 import { assertBalanced, Postings } from "@/core/ledger/ledger";
 import { TRANSITIONS } from "@/core/escrow/state-machine";
 import { formatMinor } from "@/core/util/money";
-import { partyToken, signedMediaPath, verifyMediaSignature, verifyPartyToken } from "@/core/access";
+import { newPartyNonce, partyInvitationExpiry, partyToken, signedMediaPath, verifyMediaSignature, verifyPartyToken } from "@/core/access";
 
 const profile = parseProfile(JSON.parse(fs.readFileSync("profiles/short_stay_ng/1.0.0.json", "utf8")));
 
@@ -66,6 +66,13 @@ describe("signed links", () => {
     const t = partyToken("e1", "u1");
     expect(verifyPartyToken("e1", t)).toBe("u1");
     expect(verifyPartyToken("e2", t)).toBeNull();
+    expect(partyToken("e1", "u1")).not.toBe(t);
+    const nonce = newPartyNonce();
+    const expiresAt = partyInvitationExpiry(new Date("2026-12-15T12:00:00Z"), 1);
+    const expiring = partyToken("e1", "u1", { nonce, expiresAt });
+    expect(verifyPartyToken("e1", expiring, new Date(expiresAt.getTime() - 1000))).toBe("u1");
+    expect(verifyPartyToken("e1", expiring, expiresAt)).toBeNull();
+    expect(verifyPartyToken("e1", expiring.replace(nonce, newPartyNonce()), new Date("2026-12-15T12:00:00Z"))).toBeNull();
     const u = new URL(signedMediaPath("ev1"), "http://x");
     expect(verifyMediaSignature("ev1", u.searchParams.get("exp"), u.searchParams.get("sig"))).toBe(true);
     expect(verifyMediaSignature("ev2", u.searchParams.get("exp"), u.searchParams.get("sig"))).toBe(false);

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { escrows, TERMINAL_STATES, type Escrow, type EscrowState } from "../db/schema";
 import type { Tx } from "../db/client";
 import { ForbiddenError, InvalidStateTransitionError, NotFoundError } from "../errors";
+import { requirePartyInvitation } from "./invitations";
 
 /** The only legal escrow transitions (spec section 6). Terminal states have no exits. */
 export const TRANSITIONS: Readonly<Record<EscrowState, readonly EscrowState[]>> = {
@@ -34,7 +35,7 @@ export function assertState(escrow: Escrow, expected: EscrowState): void {
 /** Who is calling. Tenants act for their own escrows; parties act via capability links; ops sees all. */
 export type Actor =
   | { kind: "tenant"; tenantId: string }
-  | { kind: "party"; escrowId: string; userId: string; claimToken?: string }
+  | { kind: "party"; escrowId: string; userId: string; claimToken?: string; invitationToken?: string }
   | { kind: "ops" }
   | { kind: "system" };
 
@@ -64,6 +65,7 @@ export async function lockEscrow(tx: Tx, escrowId: string, actor: Actor): Promis
   const [row] = await tx.select().from(escrows).where(eq(escrows.id, escrowId)).for("update");
   if (!row) throw new NotFoundError("Escrow");
   assertEscrowAccess(actor, row);
+  if (actor.kind === "party" && actor.invitationToken) await requirePartyInvitation(escrowId, actor.invitationToken, tx);
   return row;
 }
 

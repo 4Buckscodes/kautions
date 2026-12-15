@@ -46,6 +46,15 @@ export const envFlag = (name: string, dflt: boolean): boolean => {
 /** Public demo mode: self-serve demo escrows, sample evidence, mock checkout in production. */
 export const demoMode = (): boolean => process.env.DEMO_MODE === "true";
 
+/** Party invitations are finite; operators/tenants can rotate them for longer-running escrows. */
+export function partyInvitationTtlDays(): number {
+  const raw = process.env.PARTY_INVITATION_TTL_DAYS;
+  if (raw === undefined || raw === "") return 30;
+  const days = Number(raw);
+  if (!Number.isInteger(days) || days < 1 || days > 365) throw new Error("PARTY_INVITATION_TTL_DAYS must be a whole number from 1 to 365");
+  return days;
+}
+
 /** The mock payment UI may be used outside development only when explicitly allowed. */
 export const mockPaymentsAllowed = (): boolean =>
   process.env.NODE_ENV !== "production" || process.env.ALLOW_MOCK_PAYMENTS === "true";

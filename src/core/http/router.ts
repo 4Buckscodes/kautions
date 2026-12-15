@@ -3,7 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { claims, escrows, ledgerEntries, transactions, verticalProfiles } from "../db/schema";
 import { getDb } from "../db/client";
-import { AppError, ForbiddenError, InvalidStateTransitionError, NotFoundError, ValidationError } from "../errors";
+import { AppError, ForbiddenError, InvalidStateTransitionError, NotFoundError, UnauthorizedError, ValidationError } from "../errors";
 import { ProfileRegistry } from "../profiles/registry";
 import { cancelEscrow, createEscrow, recordInspection } from "../escrow/service";
 import { createSubject, updateSubject } from "../escrow/subject";
@@ -12,7 +12,8 @@ import { handleProviderWebhook, redispatchPayout } from "../payments/events";
 import { WebhookSignatureError } from "../adapters/payment";
 import { setRetentionHold } from "../retention/hold";
 import { fileClaim, respondToClaim } from "../claims/service";
-import { revokeSmsClaimToken } from "../claims/sms-tokens";
+import { revokeSmsClaimToken, verifySmsClaimToken } from "../claims/sms-tokens";
+import { changePartyInvitations, readPartyLinks, requirePartyInvitation, type PartyRole } from "../escrow/invitations";
 import { adjudicateDispute } from "../disputes/service";
 import { getEscrowGraph, listOpsEscrows, serializeEscrow } from "../escrow/queries";
 import { assertEscrowAccess, type Actor } from "../escrow/state-machine";
@@ -41,7 +42,7 @@ function route(method: Route["method"], path: string, auth: Auth, handler: Route
 const actorOf = (p: Principal | null): Actor => {
   if (!p) throw new ForbiddenError("Not authenticated");
   if (p.kind === "tenant") return { kind: "tenant", tenantId: p.tenantId };
-  if (p.kind === "party") return { kind: "party", escrowId: p.escrowId, userId: p.userId, claimToken: p.claimToken };
+  if (p.kind === "party") return { kind: "party", escrowId: p.escrowId, userId: p.userId, claimToken: p.claimToken, invitationToken: p.invitationToken };
   return { kind: "ops" };
 };
 const tenantActor = (p: Principal | null) => {
@@ -79,15 +80,53 @@ route("PATCH", "/v1/subjects/:id", "tenant", async ({ principal, params, body })
   status: 200, body: { subject: await updateSubject(tenantActor(principal), params.id!, body) },
 }));
 
-route("POST", "/v1/escrows", "tenant", async ({ principal, body }) => {
+route("POST", "/v1/escrows", "tenant", async ({ req, principal, body }) => {
   const r = await createEscrow(tenantActor(principal), body);
-  return { status: 201, body: { escrow: serializeEscrow(r.escrow), fee: r.fee } };
+  return { status: 201, body: { escrow: serializeEscrow(r.escrow), fee: r.fee, links: (await readPartyLinks(tenantActor(principal), r.escrow.id, requestOrigin(req))).links } };
 });
 
-route("GET", "/v1/escrows/:id", "tenant_or_ops", async ({ principal, params }) => ({
+route("GET", "/v1/escrows/:id", "tenant_or_ops", async ({ req, principal, params }) => ({
   status: 200,
-  body: await getEscrowGraph(actorOf(principal), params.id!),
+  body: await getEscrowGraph(actorOf(principal), params.id!, undefined, requestOrigin(req)),
 }));
+
+const trustedActor = (principal: Principal | null): Extract<Actor, { kind: "tenant" | "ops" }> => {
+  if (principal?.kind === "tenant") return { kind: "tenant", tenantId: principal.tenantId };
+  if (principal?.kind === "ops") return { kind: "ops" };
+  throw new ForbiddenError("Tenant or operator API key required");
+};
+const invitationOptions = (body: unknown, pathParty?: string): { party?: PartyRole; ttlDays?: number } => {
+  const options = (body ?? {}) as Record<string, unknown>;
+  if (typeof options !== "object" || Array.isArray(options) || Object.keys(options).some((k) => k !== "party" && k !== "ttl_days")) throw new ValidationError("party and ttl_days are the only invitation options");
+  const party = pathParty ?? options.party;
+  if (pathParty && options.party !== undefined && options.party !== pathParty) throw new ValidationError("party does not match the URL");
+  if (party !== undefined && party !== "payer" && party !== "holder" && party !== "both") throw new ValidationError("party must be payer, holder or both");
+  const ttlDays = options.ttl_days;
+  if (ttlDays !== undefined && (typeof ttlDays !== "number" || !Number.isInteger(ttlDays) || ttlDays < 1 || ttlDays > 365)) throw new ValidationError("ttl_days must be a whole number from 1 to 365");
+  return { party: party === "both" ? undefined : party as PartyRole | undefined, ttlDays: ttlDays as number | undefined };
+};
+
+const invitationRead = async ({ req, principal, params }: Ctx): Promise<Result> => ({
+  status: 200, body: await readPartyLinks(trustedActor(principal), params.id!, requestOrigin(req)),
+});
+route("GET", "/v1/escrows/:id/party-links", "tenant_or_ops", invitationRead);
+route("GET", "/v1/escrows/:id/party-invitations", "tenant_or_ops", invitationRead);
+route("GET", "/v1/ops/escrows/:id/party-links", "ops", invitationRead);
+for (const action of ["revoke", "rotate"] as const) {
+  const handler = async ({ req, principal, params, body }: Ctx): Promise<Result> => {
+    const options = invitationOptions(body, params.party);
+    if (action === "revoke" && options.ttlDays !== undefined) throw new ValidationError("ttl_days only applies to rotation");
+    return { status: 200, body: await changePartyInvitations(trustedActor(principal), params.id!, action, options.party, options.ttlDays, requestOrigin(req)) };
+  };
+  for (const base of ["/v1/escrows/:id/party-links", "/v1/escrows/:id/party-invitations"]) {
+    route("POST", `${base}/${action}`, "tenant_or_ops", handler);
+    route("POST", `${base}/:party/${action}`, "tenant_or_ops", handler);
+  }
+  route("POST", `/v1/escrows/:id/${action}-party-link`, "tenant_or_ops", handler);
+  route("POST", `/v1/escrows/:id/${action}-party-links`, "tenant_or_ops", handler);
+  route("POST", `/v1/ops/escrows/:id/party-links/${action}`, "ops", handler);
+  route("POST", `/v1/ops/escrows/:id/party-links/:party/${action}`, "ops", handler);
+}
 
 route("POST", "/v1/escrows/:id/fund", "tenant", async ({ principal, params, body, idemKey }) => {
   const r = await fundEscrow(actorOf(principal), params.id!, body, idemKey!);
@@ -117,10 +156,13 @@ async function uploadFromForm(actor: Actor, escrowId: string, form: FormData | n
   assertEscrowAccess(actor, escrow);
   if (payerOnly && uploaderFallback !== escrow.payerId) throw new ForbiddenError("Only the deposit payer can upload counter evidence");
   const capturedRaw = form.get("captured_at");
+  const fileBuffer = new Uint8Array(await file.arrayBuffer());
+  if (actor.kind === "party" && actor.invitationToken) await requirePartyInvitation(escrowId, actor.invitationToken);
+  if (actor.kind === "party" && actor.claimToken && !await verifySmsClaimToken(actor.claimToken, { escrowId })) throw new UnauthorizedError("Invalid or expired claim link token");
   const item = await evidenceService.uploadEvidence({
     escrowId,
     slotKey: String(form.get("slot_key") ?? ""),
-    fileBuffer: new Uint8Array(await file.arrayBuffer()),
+    fileBuffer,
     clientDeclaredHash: String(form.get("sha256") ?? ""),
     uploaderId: uploaderFallback ?? String(form.get("uploader_id") ?? ""),
     capturedAt: capturedRaw ? new Date(String(capturedRaw)) : undefined,
@@ -265,6 +307,24 @@ export function toSnake(v: unknown): unknown {
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(toSnake(body)), { status, headers: { "content-type": "application/json", "cache-control": "private, no-store", ...headers } });
 
+const INVITATION_RESTORE = "__restore_party_links";
+function forIdempotency(body: unknown): unknown {
+  if (!body || typeof body !== "object" || !("links" in body)) return body;
+  const value = body as Record<string, unknown>;
+  const links = value.links as Record<string, unknown> | undefined;
+  if (!links || !("payer_link" in links) || !("holder_link" in links)) return body;
+  const { links: _, ...rest } = value;
+  return { ...rest, [INVITATION_RESTORE]: true };
+}
+async function fromIdempotency(body: unknown, principal: Principal | null, req: Request): Promise<unknown> {
+  if (!body || typeof body !== "object" || !(INVITATION_RESTORE in body)) return body;
+  const value = body as Record<string, unknown>;
+  const { [INVITATION_RESTORE]: _, ...rest } = value;
+  const escrowId = (value.escrow_id ?? (value.escrow as { id?: string } | undefined)?.id) as string | undefined;
+  if (!escrowId) return rest;
+  return { ...rest, links: (await readPartyLinks(trustedActor(principal), escrowId, requestOrigin(req))).links };
+}
+
 function errorBody(err: AppError) {
   return { error: { code: err.code, message: err.message, details: err.details } };
 }
@@ -339,14 +399,14 @@ export async function handleApiRequest(req: Request, opts: { defer?: Defer } = {
       }
       const requestHash = sha256Hex(Buffer.concat([Buffer.from(`${method} ${url.pathname}\n`), Buffer.from(raw)]));
       const replay = await beginIdempotent(principal?.scope ?? "anon", key, method, url.pathname, requestHash);
-      if (replay) return json(replay.status, replay.body, { "idempotent-replayed": "true" });
+      if (replay) return json(replay.status, await fromIdempotency(replay.body, principal, req), { "idempotent-replayed": "true" });
       idem = { scope: principal?.scope ?? "anon", key };
     }
 
     const result = await matched.handler({ req, params, principal, body, form, idemKey: idem?.key ?? null, url, raw: null });
     const snake = toSnake(result.body);
     if (idem) {
-      await completeIdempotent(idem.scope, idem.key, { status: result.status, body: snake });
+      await completeIdempotent(idem.scope, idem.key, { status: result.status, body: forIdempotency(snake) });
       backgroundWork(defer);
     }
     return json(result.status, snake);

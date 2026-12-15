@@ -25,7 +25,7 @@ describe("checkout address follows the deployment", () => {
 
   it("the payer's Pay button gets a checkout on the domain it was served from, never localhost", async () => {
     const e = await createEscrowRecord();
-    const res = await post(`${PREVIEW}/v1/party/escrows/${e.id}/checkout`, { "x-party-token": payerToken(e.id) });
+    const res = await post(`${PREVIEW}/v1/party/escrows/${e.id}/checkout`, { "x-party-token": await payerToken(e.id) });
     expect(res.status).toBe(201);
     const { authorization_url, provider_ref } = await res.json();
     const url = new URL(authorization_url);
@@ -36,7 +36,7 @@ describe("checkout address follows the deployment", () => {
     const callback = new URL(url.searchParams.get("callback")!);
     expect(callback.origin).toBe(PREVIEW);
     expect(callback.pathname).toBe(`/e/${e.id}`);
-    expect(callback.searchParams.get("t")).toBe(payerToken(e.id));
+    expect(callback.searchParams.get("t")).toBe(await payerToken(e.id));
   });
 
   it("uses the proxy headers Vercel sets (forwarded host and protocol)", async () => {

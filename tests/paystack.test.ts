@@ -140,7 +140,7 @@ describe("escrow lifecycle on Paystack (async charges, transfers and webhooks)",
 
   it("hosted checkout → charge.success webhook funds the escrow exactly once", async () => {
     const e = await createEscrowRecord();
-    const co = await api("POST", `/v1/party/escrows/${e.id}/checkout`, {}, { key: null, party: payerToken(e.id) });
+    const co = await api("POST", `/v1/party/escrows/${e.id}/checkout`, {}, { key: null, party: await payerToken(e.id) });
     expect(co.status).toBe(201);
     expect(co.body.authorization_url).toMatch(/^https:\/\/checkout\.paystack\.com\//);
     expect(co.body.amount_kobo).toBe(10_500_000);
@@ -164,7 +164,7 @@ describe("escrow lifecycle on Paystack (async charges, transfers and webhooks)",
   it("only the payer's link can start a checkout", async () => {
     const e = await createEscrowRecord();
     const { holderToken } = await import("./helpers");
-    expect((await api("POST", `/v1/party/escrows/${e.id}/checkout`, {}, { key: null, party: holderToken(e.id) })).status).toBe(403);
+    expect((await api("POST", `/v1/party/escrows/${e.id}/checkout`, {}, { key: null, party: await holderToken(e.id) })).status).toBe(403);
   });
 
   it("a charge.success for the wrong amount is not applied", async () => {

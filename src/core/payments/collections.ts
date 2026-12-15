@@ -16,7 +16,8 @@ import type { ProviderResult } from "../adapters/payment";
 import { assertState, lockEscrow, transition, type Actor } from "../escrow/state-machine";
 import { Messages } from "../escrow/messages";
 import { parse } from "../escrow/service";
-import { partyLink } from "../access";
+import { partyUrl } from "../access";
+import { getPartyInvitationToken } from "../escrow/invitations";
 import { appBaseUrl } from "../util/config";
 
 /** Prefix of failure_reason on a collection whose payment arrived with the wrong amount (needs a human). */
@@ -37,10 +38,16 @@ async function payerEmail(tx: Tx, escrow: Escrow): Promise<string> {
 }
 
 /** Step 1: lock the escrow and reserve (or reuse) the PENDING collection row for this attempt. */
-async function reserveCollection(actor: Actor, escrowId: string, attemptKey: string) {
+async function reserveCollection(actor: Actor, escrowId: string, attemptKey: string, invitationOrigin?: { origin?: string }) {
   return withTx(async (tx) => {
     const escrow = await lockEscrow(tx, escrowId, actor);
     assertState(escrow, "CREATED");
+    let invitationUrl: string | null = null;
+    if (invitationOrigin) {
+      const token = await getPartyInvitationToken(escrow.id, escrow.payerId, tx);
+      if (!token) throw new InvalidStateTransitionError("Payer invitation is expired or revoked; rotate it before starting checkout");
+      invitationUrl = partyUrl(escrow.id, token, "", invitationOrigin.origin);
+    }
     const key = `COLLECTION:${escrow.id}:${attemptKey}`.slice(0, 128);
     const inflight = await tx
       .select()
@@ -70,7 +77,7 @@ async function reserveCollection(actor: Actor, escrowId: string, attemptKey: str
       await claimProviderRef(tx, t.id, providerRef);
       t.psspTxRef = providerRef;
     }
-    return { escrow, t, email: await payerEmail(tx, escrow) };
+    return { escrow, t, email: await payerEmail(tx, escrow), invitationUrl };
   });
 }
 
@@ -100,9 +107,9 @@ export const checkoutInput = z.object({ callback_url: z.string().url().max(2000)
 /** Starts a hosted checkout for the payer; the escrow is funded when the provider reports success. */
 export async function startCheckout(actor: Actor, escrowId: string, body: unknown, attemptKey: string, origin?: string) {
   const input = parse(checkoutInput, body);
-  const { escrow, t, email } = await reserveCollection(actor, escrowId, attemptKey);
+  const { escrow, t, email, invitationUrl } = await reserveCollection(actor, escrowId, attemptKey, input.callback_url ? undefined : { origin });
   const baseUrl = appBaseUrl(origin);
-  const callbackUrl = input.callback_url ?? partyLink(escrow.id, escrow.payerId, "", origin);
+  const callbackUrl = input.callback_url ?? invitationUrl!;
   const { authorizationUrl, providerRef } = await getAdapters().payment.initializeCheckout({
     amountKobo: t.amountKobo,
     currency: escrow.currency,
