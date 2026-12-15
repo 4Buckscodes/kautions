@@ -1,9 +1,9 @@
 // Framework-agnostic HTTP API (Web Request -> Response). Mounted by Next.js at /v1/* and called
 // directly by the test-suite.
 import { and, eq } from "drizzle-orm";
-import { escrows, ledgerEntries, transactions, verticalProfiles } from "../db/schema";
+import { claims, escrows, ledgerEntries, transactions, verticalProfiles } from "../db/schema";
 import { getDb } from "../db/client";
-import { AppError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
+import { AppError, ForbiddenError, InvalidStateTransitionError, NotFoundError, ValidationError } from "../errors";
 import { ProfileRegistry } from "../profiles/registry";
 import { cancelEscrow, createEscrow, recordInspection } from "../escrow/service";
 import { createSubject, updateSubject } from "../escrow/subject";
@@ -12,6 +12,7 @@ import { handleProviderWebhook, redispatchPayout } from "../payments/events";
 import { WebhookSignatureError } from "../adapters/payment";
 import { setRetentionHold } from "../retention/hold";
 import { fileClaim, respondToClaim } from "../claims/service";
+import { revokeSmsClaimToken } from "../claims/sms-tokens";
 import { adjudicateDispute } from "../disputes/service";
 import { getEscrowGraph, listOpsEscrows, serializeEscrow } from "../escrow/queries";
 import { assertEscrowAccess, type Actor } from "../escrow/state-machine";
@@ -28,19 +29,19 @@ import { abandonIdempotent, beginIdempotent, completeIdempotent, readIdempotency
 type Auth = "tenant" | "ops" | "tenant_or_ops" | "party" | "none" | "webhook";
 type Ctx = { req: Request; params: Record<string, string>; principal: Principal | null; body: unknown; form: FormData | null; idemKey: string | null; url: URL; raw: Uint8Array | null };
 type Result = { status: number; body: unknown };
-type Route = { method: "GET" | "POST" | "PATCH"; pattern: RegExp; keys: string[]; auth: Auth; handler: (ctx: Ctx) => Promise<Result> };
+type Route = { method: "GET" | "POST" | "PATCH"; pattern: RegExp; keys: string[]; auth: Auth; handler: (ctx: Ctx) => Promise<Result>; claimAction?: "respond" | "evidence" };
 
 const routes: Route[] = [];
-function route(method: Route["method"], path: string, auth: Auth, handler: Route["handler"]) {
+function route(method: Route["method"], path: string, auth: Auth, handler: Route["handler"], claimAction?: Route["claimAction"]) {
   const keys: string[] = [];
   const pattern = new RegExp("^" + path.replace(/:([a-zA-Z_]+)/g, (_, k: string) => (keys.push(k), "([^/]+)")) + "/?$");
-  routes.push({ method, pattern, keys, auth, handler });
+  routes.push({ method, pattern, keys, auth, handler, claimAction });
 }
 
 const actorOf = (p: Principal | null): Actor => {
   if (!p) throw new ForbiddenError("Not authenticated");
   if (p.kind === "tenant") return { kind: "tenant", tenantId: p.tenantId };
-  if (p.kind === "party") return { kind: "party", escrowId: p.escrowId, userId: p.userId };
+  if (p.kind === "party") return { kind: "party", escrowId: p.escrowId, userId: p.userId, claimToken: p.claimToken };
   return { kind: "ops" };
 };
 const tenantActor = (p: Principal | null) => {
@@ -107,13 +108,14 @@ route("POST", "/v1/escrows/:id/cancel", "tenant", async ({ principal, params }) 
   body: { escrow: serializeEscrow(await cancelEscrow(actorOf(principal), params.id!)) },
 }));
 
-async function uploadFromForm(actor: Actor, escrowId: string, form: FormData | null, uploaderFallback?: string) {
+async function uploadFromForm(actor: Actor, escrowId: string, form: FormData | null, uploaderFallback?: string, payerOnly = false) {
   if (!form) throw new ValidationError("multipart/form-data body required");
   const file = form.get("file");
   if (!(file instanceof Blob)) throw new ValidationError("file field is required");
   const [escrow] = /^[0-9a-f-]{36}$/i.test(escrowId) ? await getDb().select().from(escrows).where(eq(escrows.id, escrowId)) : [];
   if (!escrow) throw new NotFoundError("Escrow");
   assertEscrowAccess(actor, escrow);
+  if (payerOnly && uploaderFallback !== escrow.payerId) throw new ForbiddenError("Only the deposit payer can upload counter evidence");
   const capturedRaw = form.get("captured_at");
   const item = await evidenceService.uploadEvidence({
     escrowId,
@@ -145,8 +147,15 @@ route("POST", "/v1/escrows/:id/check-out", "tenant", async ({ principal, params,
 
 route("POST", "/v1/escrows/:id/claims", "tenant", async ({ principal, params, body }) => {
   const r = await fileClaim(actorOf(principal), params.id!, body);
-  return { status: 201, body: { claim: r.claim, escrow: serializeEscrow(r.escrow), partial_release: r.partial_release, quote_outstanding: r.quote_outstanding } };
+  return { status: 201, body: { claim: r.claim, escrow: serializeEscrow(r.escrow), partial_release: r.partial_release, quote_outstanding: r.quote_outstanding, claim_sms_link: r.sms_link } };
 });
+
+const revokeClaimLink = async (principal: Principal | null, claimId: string) => {
+  if (principal?.kind !== "tenant" && principal?.kind !== "ops") throw new ForbiddenError("Tenant or operator API key required");
+  return { status: 200, body: await revokeSmsClaimToken(principal.kind === "tenant" ? { kind: "tenant", tenantId: principal.tenantId } : { kind: "ops" }, claimId) };
+};
+route("POST", "/v1/claims/:id/revoke-sms-link", "tenant_or_ops", async ({ principal, params }) => revokeClaimLink(principal, params.id!));
+route("POST", "/v1/ops/claims/:id/revoke-sms-link", "ops", async ({ principal, params }) => revokeClaimLink(principal, params.id!));
 
 route("POST", "/v1/claims/:id/respond", "tenant", async ({ principal, params, body }) => {
   const r = await respondToClaim(actorOf(principal), params.id!, body);
@@ -224,10 +233,20 @@ route("POST", "/v1/party/escrows/:id/claims", "party", async ({ principal, param
   return { status: 201, body: { claim: r.claim, escrow: serializeEscrow(r.escrow), partial_release: r.partial_release } };
 });
 
+route("POST", "/v1/party/escrows/:id/claims/:claimId/evidence", "party", async ({ principal, params, form }) => {
+  if (form?.get("slot_key") !== "counter_evidence") throw new ValidationError("Only counter_evidence may be uploaded for a claim response");
+  const claimId = params.claimId!;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(claimId)) throw new NotFoundError("Claim");
+  const [claim] = await getDb().select({ escrowId: claims.escrowId, state: claims.state }).from(claims).where(eq(claims.id, claimId));
+  if (!claim || claim.escrowId !== params.id) throw new NotFoundError("Claim");
+  if (claim.state !== "FILED") throw new InvalidStateTransitionError(`Claim is ${claim.state}`);
+  return uploadFromForm(actorOf(principal), params.id!, form, (principal as { userId: string }).userId, true);
+}, "evidence");
+
 route("POST", "/v1/party/escrows/:id/claims/:claimId/respond", "party", async ({ principal, params, body }) => {
   const r = await respondToClaim(actorOf(principal), params.claimId!, body);
   return { status: 200, body: { claim: r.claim, escrow: serializeEscrow(r.escrow), dispute: r.dispute } };
-});
+}, "respond");
 
 // ---------------------------------------------------------------- dispatcher
 const PASSTHROUGH_KEYS = new Set(["payloadJson", "payload", "configJson", "custom_fields", "attributes", "data", "lexicon", "accounts", "responseBody"]);
@@ -244,7 +263,7 @@ export function toSnake(v: unknown): unknown {
 }
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(toSnake(body)), { status, headers: { "content-type": "application/json", ...headers } });
+  new Response(JSON.stringify(toSnake(body)), { status, headers: { "content-type": "application/json", "cache-control": "private, no-store", ...headers } });
 
 function errorBody(err: AppError) {
   return { error: { code: err.code, message: err.message, details: err.details } };
@@ -296,7 +315,7 @@ export async function handleApiRequest(req: Request, opts: { defer?: Defer } = {
       if (result.status < 300) backgroundWork(defer);
       return json(result.status, result.body);
     }
-    if (matched.auth === "party") principal = authenticateParty(req, params.id!);
+    if (matched.auth === "party") principal = await authenticateParty(req, params.id!, { claimId: params.claimId, claimAction: matched.claimAction });
     else if (matched.auth !== "none") {
       principal = await authenticateApiKey(req);
       if (matched.auth === "tenant" && principal.kind !== "tenant") throw new ForbiddenError("This endpoint requires a tenant API key");

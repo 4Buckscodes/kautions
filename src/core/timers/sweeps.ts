@@ -10,6 +10,7 @@ import { Outbox, flushOutbox } from "../outbox/outbox";
 import { lockEscrow, transition } from "../escrow/state-machine";
 import { Messages } from "../escrow/messages";
 import { requiresSeniorMediator } from "../claims/service";
+import { revokeSmsClaimTokenInTx } from "../claims/sms-tokens";
 import { log } from "../util/log";
 import { reconcilePendingPayments } from "../payments/events";
 
@@ -69,6 +70,7 @@ export async function sweepSilentClaims(now = new Date()): Promise<number> {
       if (!claim || claim.state !== "FILED" || claim.responseDeadlineAt > now || escrow.state !== "CLAIM_PENDING_RESPONSE") return false;
       const profile = await ProfileRegistry.load(escrow.profileId, escrow.profileVersion, tx);
       await tx.update(claims).set({ state: "ESCALATED_SILENCE" }).where(eq(claims.id, claim.id));
+      await revokeSmsClaimTokenInTx(tx, claim.id, now);
       const [dispute] = await tx
         .insert(disputes)
         .values({ claimId: claim.id, openedReason: "PAYER_SILENCE", requiresSenior: requiresSeniorMediator(profile, claim.claimedAmountKobo, escrow.amountKobo) })

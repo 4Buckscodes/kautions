@@ -9,6 +9,18 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   devIndicators: false,
   serverExternalPackages: ["pg"],
+  async headers() {
+    const privateHeaders = [{ key: "Cache-Control", value: "private, no-store" }, { key: "Referrer-Policy", value: "no-referrer" }];
+    return [
+      { source: "/", headers: privateHeaders },
+      { source: "/e/:path*", headers: privateHeaders },
+      { source: "/ops/:path*", headers: privateHeaders },
+      { source: "/demo/:path*", headers: privateHeaders },
+      { source: "/v1/:path*", headers: privateHeaders },
+      { source: "/media/:path*", headers: privateHeaders },
+      { source: "/offline.html", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+    ];
+  },
   experimental: {
     serverActions: { bodySizeLimit: "2mb" },
   },

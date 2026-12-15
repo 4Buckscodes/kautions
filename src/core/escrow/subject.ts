@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "../db/client";
 import { subjectsOfDeposit, tenants, users } from "../db/schema";
 import { NotFoundError, ValidationError } from "../errors";
+import { ProfileRegistry } from "../profiles/registry";
 import type { Actor } from "./state-machine";
 import { parse } from "./service";
 
@@ -15,8 +16,8 @@ const subjectInput = z.object({
   title: z.string().trim().min(1).max(255),
   city: z.string().trim().min(1).max(128),
   attributes_json: attributes.optional(),
-});
-const subjectPatch = subjectInput.partial().omit({ holder_id: true, profile_id: true });
+}).strict();
+const subjectPatch = subjectInput.partial().omit({ holder_id: true, profile_id: true }).strict();
 
 /** An optional photo is a browser-facing URL, never an arbitrary URL from tenant data. */
 export function allowedPhotoUrl(value: unknown, configured = process.env.ALLOWED_PHOTO_HOSTS ?? ""): string | undefined {
@@ -54,6 +55,11 @@ export async function createSubject(actor: Extract<Actor, { kind: "tenant" }>, b
   const [holder] = await db.select({ id: users.id }).from(users).where(eq(users.id, input.holder_id));
   if (!holder) throw new NotFoundError("User");
   const profileId = input.profile_id ?? tenant.defaultProfileId;
+  try { await ProfileRegistry.latestActive(profileId, db); }
+  catch (err) {
+    if (err instanceof NotFoundError) throw new ValidationError("profile_id must reference an active profile", { profile_id: profileId });
+    throw err;
+  }
   const [subject] = await db.insert(subjectsOfDeposit).values({
     tenantId: actor.tenantId,
     holderId: input.holder_id,

@@ -96,7 +96,7 @@ export async function CaseFile({
           currency={cur}
           holderLabel={lx.deposit_holder}
           payerLabel={lx.deposit_payer}
-          requiresSenior={dispute.requiresSenior}
+          requiresSenior={!!dispute.requiresSenior}
           operators={operators}
           fixedMediator={decidingAs}
           mediationDueAt={new Date(new Date(dispute.createdAt).getTime() + profile.time_windows.mediation_sla_hours * 3_600_000).toISOString()}

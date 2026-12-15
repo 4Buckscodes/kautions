@@ -36,23 +36,13 @@ export function partyLink(escrowId: string, userId: string, path = "", origin?: 
   return `${appBaseUrl(origin)}/e/${escrowId}${path}?t=${encodeURIComponent(partyToken(escrowId, userId))}`;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const compactSignature = (escrowId: string) => Buffer.from(hmacSha256Hex(secret("APP_SECRET"), `smsclaim:${escrowId}:payer`), "hex").subarray(0, 16).toString("base64url");
+const SMS_TOKEN = /^[A-Za-z0-9_-]{44}$/;
+export const isSmsClaimToken = (token: string | null | undefined): token is string => typeof token === "string" && SMS_TOKEN.test(token);
 
-/** Compact payer-only claim capability: 22 UUID + 22 signature characters (128 bits), no stored state. */
-export function smsClaimLink(escrowId: string, origin?: string): string {
-  if (!UUID.test(escrowId)) throw new Error("Invalid escrow id");
-  const id = Buffer.from(escrowId.replace(/-/g, ""), "hex").toString("base64url");
-  return `${appBaseUrl(origin)}/s/${id}${compactSignature(escrowId)}`;
-}
-
-export function verifySmsClaimToken(token: string): string | null {
-  if (!/^[A-Za-z0-9_-]{44}$/.test(token)) return null;
-  const bytes = Buffer.from(token.slice(0, 22), "base64url");
-  if (bytes.length !== 16 || bytes.toString("base64url") !== token.slice(0, 22)) return null;
-  const hex = bytes.toString("hex");
-  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-  return safeEqual(token.slice(22), compactSignature(id)) ? id : null;
+/** The short SMS URL carries a random, revocable claim capability (22 UUID + 22 nonce characters). */
+export function smsClaimLink(token: string, origin?: string): string {
+  if (!isSmsClaimToken(token)) throw new Error("Invalid SMS claim token");
+  return `${appBaseUrl(origin)}/s/${token}`;
 }
 
 /** Relative, expiring URL for one evidence object (the "pre-signed GET"). */

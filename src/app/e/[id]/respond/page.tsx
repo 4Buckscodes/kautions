@@ -11,11 +11,11 @@ export const dynamic = "force-dynamic";
 export default async function RespondPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string }> }) {
   const { id } = await params;
   const { t } = await searchParams;
-  const { graph, role, token, userId } = await loadPartyView(id, t);
+  const { graph, role, token, userId, claimId } = await loadPartyView(id, t, true);
   const { escrow, profile } = graph;
   const lx = profile.lexicon;
   const cur = escrow.currency;
-  const claim = graph.claims[0];
+  const claim = claimId ? graph.claims.find((c) => c.id === claimId) : graph.claims[0];
   if (!claim)
     return (
       <PartyShell title="No claim">
@@ -91,7 +91,7 @@ export default async function RespondPage({ params, searchParams }: { params: Pr
           <Banner tone="caution" icon="clock" title={`${timeLeft(claim.responseDeadlineAt)} to respond`}>
             No reply by {fmtDate(claim.responseDeadlineAt)}? It goes to a Kautions mediator. Silence never pays the {lx.deposit_holder.toLowerCase()}.
           </Banner>
-          <RespondForm escrowId={id} claimId={claim.id} token={token} amount={fmt(claim.claimedAmountKobo, cur)} holderLabel={lx.deposit_holder} />
+          <RespondForm escrowId={id} claimId={claim.id} token={token} amount={fmt(claim.claimedAmountKobo, cur)} holderLabel={lx.deposit_holder} shortLink={!!claimId} />
         </>
       ) : (
         <Banner tone={claim.state === "ACCEPTED_BY_PAYER" ? "positive" : "neutral"} icon={claim.state === "ACCEPTED_BY_PAYER" ? "check" : "scale"}

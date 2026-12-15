@@ -165,6 +165,15 @@ export const claims = pgTable("claims", {
 });
 export type Claim = typeof claims.$inferSelect;
 
+/** The claim SMS bearer token is random; only its digest is persisted. */
+export const smsClaimTokens = pgTable("sms_claim_tokens", {
+  claimId: uuid("claim_id").primaryKey(),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  revokedAt: ts("revoked_at"),
+}, (t) => [index("idx_sms_claim_tokens_expiry").on(t.expiresAt)]);
+
 export const DISPUTE_DECISIONS = ["SPLIT_CUSTOM", "UPHELD_CLAIMANT", "DISMISSED_CLAIMANT"] as const;
 export type DisputeDecision = (typeof DISPUTE_DECISIONS)[number];
 

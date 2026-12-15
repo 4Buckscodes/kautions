@@ -26,7 +26,7 @@ npm run demo -- --auto   # same flow fully scripted over the API
 npm run worker    # production background worker (timers + outbox); dev runs it in-process
 ```
 
-Browser checks (after seeding and starting the dev server): `npx playwright install chromium`, then `npm run test:e2e` and `npm run test:fonts`. Set `BASE` if the server is not on port 3000 and `CHROMIUM` if using an existing Chromium binary. The handoff check writes screenshots and `report.json` to `/tmp/kautions-handoff-screens` by default (`SCREENSHOTS` overrides it).
+Browser checks (after seeding and starting the dev server): `npx playwright install chromium`, then `npm run test:e2e` and `npm run test:fonts`. Set `BASE` if the server is not on port 3000 and `CHROMIUM` if using an existing Chromium binary. The handoff check writes screenshots and `report.json` to `/tmp/kautions-handoff-screens` by default (`SCREENSHOTS` overrides it). The offline check verifies that private party HTML and tokens are never cached and that offline navigation shows only a generic shell with fonts. `npm audit --audit-level=high` is also run in CI.
 
 ## Deploying: Vercel + Neon + Cloudflare R2
 
@@ -172,13 +172,17 @@ endpoints need `KAUTIONS_OPS_API_KEY`.
 | `POST /v1/escrows` · `GET /v1/escrows/:id` | tenant; GET also accepts the operator key |
 | `POST /v1/escrows/:id/{fund,cancel,evidence,check-in,check-out,claims}` | tenant (`evidence` is multipart: `file`, `slot_key`, `sha256`, `uploader_id`, `captured_at`) |
 | `POST /v1/claims/:id/respond` | tenant |
+| `POST /v1/claims/:id/revoke-sms-link` | tenant (own claim) or operator; idempotent revocation of the claim SMS link |
+| `POST /v1/ops/claims/:id/revoke-sms-link` | operator; same idempotent revocation |
 | `POST /v1/escrows/:id/checkout` | tenant (hosted checkout; also `/v1/party/escrows/:id/checkout` for the payer's link) |
 | `POST /v1/disputes/:id/adjudicate` · `GET /v1/ops/escrows` · `POST /v1/ops/sweeps` · `POST /v1/ops/transactions/:id/redispatch` | operator (shared `KAUTIONS_OPS_API_KEY`, no personal identity) |
 | `POST /v1/webhooks/psp` | payment provider (signature-authenticated) |
 | `GET /v1/profiles/:id/:version` | tenant / operator |
 | `/v1/party/escrows/:id/...` | party link token (`X-Party-Token`), used by the PWA |
 
-Escrow graph `links` keeps the existing `payer` / `holder` URL strings and adds `payer_link_code` / `holder_link_code`. It also exposes `links.payer_link` / `links.holder_link` as `{ "url": "…", "link_code": "ABC·DEF" }`; `payer.link_code` and `holder.link_code` mirror those values. Each is six unambiguous characters grouped `ABC·DEF` (the separator is only for readability). Include the matching code in the SMS you send; it is deterministic, party-specific and derived from `APP_SECRET`, with no stored state. Claim SMS uses a compact, payer-only `/s/<token>` link (128-bit HMAC) that redirects to the response page, where the same code is displayed; the production message fits in 160 characters. The tenant/ops graph still returns the canonical URLs. Party graph responses do not expose the other party’s link or phone. The payer sees sealed check-in evidence after recording, and check-out/claim evidence only once a claim exists.
+Escrow graph `links` keeps the existing `payer` / `holder` URL strings and adds `payer_link_code` / `holder_link_code`. It also exposes `links.payer_link` / `links.holder_link` as `{ "url": "…", "link_code": "ABC·DEF" }`; `payer.link_code` and `holder.link_code` mirror those values. Each is six unambiguous characters grouped `ABC·DEF` (the separator is only for readability). Include the matching code in the SMS you send; it is deterministic, party-specific and derived from `APP_SECRET`, with no stored state. Claim SMS uses a compact payer-only `/s/<token>` link (128 random bits; only the SHA-256 digest is stored). It expires at the claim response deadline, is revoked on response/silence escalation or explicitly through the API, and redirects to the response page without issuing a permanent party token. The tenant claim-filing response includes `claim_sms_link`; it is not returned to the holder’s party API. The production message fits in 160 characters. Old permanent `/s/` links are intentionally not accepted. The tenant/ops graph still returns the canonical invitation URLs. Party graph responses do not expose the other party’s link or phone; settled dispute decisions and financial facts are visible, while mediator identity, escalation flags and the other party’s provider references are redacted. The payer sees sealed check-in evidence after recording, and check-out/claim evidence only once a claim exists.
+
+Subject creation requires an active `profile_id` (or an active tenant default); subject profile and holder references are immutable after creation. The service worker caches only public assets and a generic offline shell: private HTML, RSC, API and evidence are network-only, and older shell caches are removed on activation.
 
 The demo subject uses a licensed Unsplash photo by [Clay Banks](https://unsplash.com/@claybanks) ([photo](https://unsplash.com/photos/a-living-room-filled-with-furniture-and-a-large-window-KjkZqlBayFc), [license](https://unsplash.com/license)); it is illustrative, not a photo of a real Lekki listing. The demo serves a cropped local copy for reliable/offline rendering; production tenant URLs remain subject to `ALLOWED_PHOTO_HOSTS`. Set `ALLOWED_PHOTO_HOSTS=images.unsplash.com` to display the seeded photo; configure your own exact hostnames for real tenants.
 

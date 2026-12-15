@@ -116,7 +116,7 @@ export async function setupPendingClaim({ amountKobo = 4_000_000, depositKobo = 
     description: "55-inch OLED panel cracked",
   });
   if (r.status !== 201) throw new Error(`claim failed: ${JSON.stringify(r.body)}`);
-  return { escrow: e, claim: r.body.claim as { id: string; escrow_id: string } };
+  return { escrow: e, claim: r.body.claim as { id: string; escrow_id: string }, smsLink: r.body.claim_sms_link as string };
 }
 
 export const payerToken = (escrowId: string) => partyToken(escrowId, DEMO.payerId);

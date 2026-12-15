@@ -29,7 +29,7 @@ import { subjectAttributes } from "./subject";
 const HOUR = 3_600_000;
 
 /** Complete escrow entity graph (spec: GET /v1/escrows/:id). */
-export async function getEscrowGraph(actor: Actor, escrowId: string) {
+export async function getEscrowGraph(actor: Actor, escrowId: string, claimId?: string) {
   const db = getDb();
   if (!/^[0-9a-f-]{36}$/i.test(escrowId)) throw new NotFoundError("Escrow");
   const [escrow] = await db.select().from(escrows).where(eq(escrows.id, escrowId));
@@ -44,7 +44,7 @@ export async function getEscrowGraph(actor: Actor, escrowId: string) {
     .where(inArray(users.id, [escrow.payerId, escrow.holderId]));
   const inspections = await db.select().from(inspectionRecords).where(eq(inspectionRecords.escrowId, escrow.id)).orderBy(asc(inspectionRecords.serverTs));
   const evidence = await db.select().from(evidenceItems).where(eq(evidenceItems.escrowId, escrow.id)).orderBy(asc(evidenceItems.capturedAt));
-  const claimRows = await db.select().from(claims).where(eq(claims.escrowId, escrow.id)).orderBy(asc(claims.createdAt));
+  const claimRows = await db.select().from(claims).where(actor.kind === "party" && claimId ? and(eq(claims.escrowId, escrow.id), eq(claims.id, claimId)) : eq(claims.escrowId, escrow.id)).orderBy(asc(claims.createdAt));
   const disputeRows = claimRows.length
     ? await db.select().from(disputes).where(inArray(disputes.claimId, claimRows.map((c) => c.id)))
     : [];
@@ -75,7 +75,7 @@ export async function getEscrowGraph(actor: Actor, escrowId: string) {
   });
 
   return {
-    escrow: serializeEscrow(escrow),
+    escrow: { ...serializeEscrow(escrow), pssp_ref: actor.kind === "party" && actor.userId !== escrow.payerId ? null : escrow.psspRef },
     fee: feeBreakdown(profile, escrow),
     profile: {
       profile_id: profile.profile_id,
@@ -121,7 +121,7 @@ export async function getEscrowGraph(actor: Actor, escrowId: string) {
         evidence_removed_at: escrow.evidencePurgedAt,
         personal_data_removed_at: escrow.piiPurgedAt,
         hold: escrow.retentionHold,
-        hold_reason: escrow.retentionHoldReason,
+        hold_reason: actor.kind === "party" ? null : escrow.retentionHoldReason,
       };
     })(),
     claims: claimRows.map((c) => ({
@@ -132,14 +132,22 @@ export async function getEscrowGraph(actor: Actor, escrowId: string) {
         (profile.claim_reason_taxonomy.find((r) => r.code === c.reasonCode)?.requires_quote ?? false) &&
         !evidence.some((e) => e.claimId === c.id && e.slotKey === "quote"),
     })),
-    disputes: disputeRows,
+    disputes: actor.kind === "party" ? disputeRows.map((d) => ({
+      id: d.id, claimId: d.claimId, openedReason: d.openedReason, createdAt: d.createdAt, resolvedAt: d.resolvedAt,
+      mediatorId: null, requiresSenior: null,
+      decision: d.resolvedAt ? d.decision : null,
+      awardedHolderKobo: d.resolvedAt ? d.awardedHolderKobo : null,
+      refundedPayerKobo: d.resolvedAt ? d.refundedPayerKobo : null,
+      rationale: d.resolvedAt ? d.rationale : null,
+    })) : disputeRows,
     transactions: actor.kind === "party" ? txRows.map((t) => ({
       ...t,
+      idempotencyKey: undefined,
       psspTxRef: (t.txType === "COLLECTION" && actor.userId === escrow.payerId) || t.recipientId === actor.userId ? t.psspTxRef : null,
       failureReason: t.recipientId === actor.userId ? t.failureReason : null,
     })) : txRows,
     ledger: { entries: ledger, totals, balanced: totals.debit === totals.credit, accounts: await escrowAccountBalances(db, escrow.id) },
-    audit: { entries: actor.kind === "party" ? audit.map((a) => ({ ...a, payloadJson: {} })) : audit, chain },
+    audit: { entries: actor.kind === "party" ? audit.map((a) => ({ ...a, payloadJson: {}, actorId: a.actorId === escrow.payerId || a.actorId === escrow.holderId ? a.actorId : null })) : audit, chain },
     links:
       actor.kind === "party"
         ? undefined

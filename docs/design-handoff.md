@@ -60,7 +60,7 @@ The approved screens are built into the Next.js app (branch `claude/zealous-tesl
 
 Keep them in step: a change to the system's `bundle.css` or `tokens.css` is copied over the two app files; a change to `bundle.js` is mirrored in `kautions.tsx`. `globals.css` declares the legacy colour names on `:root, [data-theme]` so they resolve per theme: declared on `:root` alone, dark screens inherit light values.
 
-Implemented in the app and repository design copy: party-specific SMS link-check codes (also on the linked claim response page), an optional property photo on the guest’s first screen, and a read-only payer check-in record before a claim. The linked claim SMS uses a compact signed payer-only URL. The demo’s licensed photo is bundled locally; production photos are allowlisted by exact HTTPS host.
+Implemented in the app and repository design copy: party-specific SMS link-check codes (also on the linked claim response page), an optional property photo on the guest’s first screen, and a read-only payer check-in record before a claim. The linked claim SMS uses a compact random payer-only URL, expires at the response deadline and can be revoked; it never upgrades to a permanent party link. Offline navigation shows a generic shell, never private party HTML. The demo’s licensed photo is bundled locally; production photos are allowlisted by exact HTTPS host. Subject creation validates an active profile reference.
 
 ## How the canvas mounts components (learned the hard way)
 

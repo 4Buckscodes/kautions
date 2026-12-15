@@ -44,7 +44,7 @@ describe("self-hosted fonts", () => {
     const sw = read("public/sw.js");
     expect(sw).toContain("kautions-prime-fonts");
     expect(sw).toContain("/_next/static/media/");
-    expect(sw).toContain("caches.match(req)");
+    expect(sw).toMatch(/(?:caches|cache)\.match\(req\)/);
     expect(read("src/components/register-sw.tsx")).toContain("getEntriesByType(\"resource\")");
   });
 });

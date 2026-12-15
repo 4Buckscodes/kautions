@@ -5,12 +5,13 @@ import { partyPost } from "@/client/party-api";
 import { uploadNow } from "@/client/evidence-queue";
 import { Icon } from "@/components/kautions";
 
-export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: { escrowId: string; claimId: string; token: string; amount: string; holderLabel: string }) {
+export function RespondForm({ escrowId, claimId, token, amount, holderLabel, shortLink = false }: { escrowId: string; claimId: string; token: string; amount: string; holderLabel: string; shortLink?: boolean }) {
   const router = useRouter();
   const [mode, setMode] = useState<"CONTEST" | "ACCEPT" | null>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<"CONTEST" | "ACCEPT" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const contestButton = useRef<HTMLButtonElement>(null);
   const acceptButton = useRef<HTMLButtonElement>(null);
@@ -22,9 +23,10 @@ export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: {
     setError(null);
     try {
       const ids: string[] = [];
-      for (const f of files) ids.push(await uploadNow(escrowId, token, "counter_evidence", f));
+      for (const f of files) ids.push(await uploadNow(escrowId, token, "counter_evidence", f, shortLink ? claimId : undefined));
       await partyPost(escrowId, token, `/claims/${claimId}/respond`, { action, rebuttal_text: text || undefined, counter_evidence_ids: ids });
-      router.refresh();
+      if (shortLink) { setDone(action); setBusy(false); }
+      else router.refresh();
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -36,7 +38,10 @@ export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: {
       <h2 id="respond-title" className="section-title">
         Your response
       </h2>
-      {mode === null && (
+      {done && <div className="alert alert-ok" role="status">
+        {done === "CONTEST" ? "Your response was sent. A Kautions mediator will review the evidence." : "Your acceptance was sent. The claimed amount is being released to the holder."} Use your original Kautions link to follow the case.
+      </div>}
+      {!done && mode === null && (
         <div className="actions">
           <button ref={contestButton} className="btn btn-lg" onClick={() => { lastMode.current = "CONTEST"; setMode("CONTEST"); }}>
             <Icon name="scale" size={20} /> Contest this claim
@@ -47,7 +52,7 @@ export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: {
           <span className="caption">Contesting costs you nothing. A Kautions mediator rules from the photos.</span>
         </div>
       )}
-      {mode === "CONTEST" && (
+      {!done && mode === "CONTEST" && (
         <>
           <label>
             Why do you disagree?
@@ -69,7 +74,7 @@ export function RespondForm({ escrowId, claimId, token, amount, holderLabel }: {
           </div>
         </>
       )}
-      {mode === "ACCEPT" && (
+      {!done && mode === "ACCEPT" && (
         <>
           <p style={{ margin: 0 }}>
             {amount} will be paid to the {holderLabel.toLowerCase()}. This cannot be undone.
