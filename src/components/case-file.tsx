@@ -11,6 +11,7 @@ import { RedispatchButton } from "@/app/ops/escrows/[id]/redispatch-button";
 import { AdjudicationForm, type AdjudicationInput } from "@/app/ops/escrows/[id]/adjudication-form";
 import { HoldControl } from "@/app/ops/escrows/[id]/hold-control";
 import type { ActionResult } from "@/app/ops/actions";
+import { issuePartyAccessLink } from "@/core/party-access";
 
 export type EscrowGraph = Awaited<ReturnType<typeof getEscrowGraph>>;
 export type Operator = { id: string; fullName: string; role: string };
@@ -55,6 +56,10 @@ export async function CaseFile({
   const { escrow, profile, subject } = graph;
   const lx = profile.lexicon;
   const cur = escrow.currency;
+  const partyLinks = showPartyLinks ? await Promise.all([
+    issuePartyAccessLink({ kind: "system" }, escrow.id, "holder", "", undefined, false),
+    issuePartyAccessLink({ kind: "system" }, escrow.id, "payer", "", undefined, false),
+  ]) : null;
   const claim = graph.claims[0];
   const dispute = graph.disputes[0];
   const ev = graph.evidence;
@@ -172,14 +177,14 @@ export async function CaseFile({
         {graph.retention.hold && graph.retention.hold_reason && <p style={{ margin: 0 }}>Reason: {graph.retention.hold_reason}</p>}
         {showRetentionControls && !graph.retention.personal_data_removed_at && <HoldControl escrowId={escrow.id} held={graph.retention.hold} />}
       </section>
-      {showPartyLinks && graph.links && (
+      {showPartyLinks && partyLinks && (
         <section className="card stack">
           <h2 className="section-title">Party links</h2>
-          <small>Sent by SMS. Shown here for the demo.</small>
-          <a href={graph.links.holder} target="_blank" rel="noopener">
+          <small>Fresh, expiring demo/support links. Reissuing a link revokes the previous one.</small>
+          <a href={partyLinks[0].url} target="_blank" rel="noopener">
             Open as {lx.deposit_holder} ↗
           </a>
-          <a href={graph.links.payer} target="_blank" rel="noopener">
+          <a href={partyLinks[1].url} target="_blank" rel="noopener">
             Open as {lx.deposit_payer} ↗
           </a>
         </section>
