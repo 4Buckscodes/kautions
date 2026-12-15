@@ -4,7 +4,8 @@ import { getDb } from "../db/client";
 import { UnauthorizedError } from "../errors";
 import { secret } from "../util/config";
 import { safeEqual, sha256Hex } from "../util/crypto";
-import { isSmsClaimToken, verifyPartyToken } from "../access";
+import { isSmsClaimToken } from "../access";
+import { verifyPartyAccessToken } from "../party-access";
 import { verifySmsClaimToken } from "../claims/sms-tokens";
 
 export type Principal =
@@ -38,7 +39,7 @@ export async function authenticateParty(req: Request, escrowId: string, opts: { 
     if (!access) throw new UnauthorizedError("Invalid or expired claim link token");
     return { kind: "party", escrowId, userId: access.payerId, scope: `claim:${access.claimId}`, claimToken: token };
   }
-  const userId = verifyPartyToken(escrowId, token);
-  if (!userId) throw new UnauthorizedError("Invalid or missing party link token");
-  return { kind: "party", escrowId, userId, scope: `party:${userId}` };
+  const access = await verifyPartyAccessToken(escrowId, token);
+  if (!access) throw new UnauthorizedError("Invalid, expired or revoked party link token");
+  return { kind: "party", escrowId, userId: access.userId, scope: `party:${access.userId}` };
 }

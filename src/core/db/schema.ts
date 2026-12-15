@@ -5,6 +5,7 @@ import {
   bigserial,
   boolean,
   index,
+  uniqueIndex,
   integer,
   jsonb,
   pgTable,
@@ -164,6 +165,22 @@ export const claims = pgTable("claims", {
   respondedAt: ts("responded_at"),
 });
 export type Claim = typeof claims.$inferSelect;
+
+/** Random bearer capabilities for payer/holder PWA access. Raw tokens are never persisted. */
+export const partyAccessTokens = pgTable("party_access_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  escrowId: uuid("escrow_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+  purpose: varchar("purpose", { length: 32 }).notNull().default("party"),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  revokedAt: ts("revoked_at"),
+}, (t) => [
+  uniqueIndex("uq_party_access_tokens_hash").on(t.tokenHash),
+  index("idx_party_access_tokens_scope").on(t.escrowId, t.userId, t.purpose),
+  index("idx_party_access_tokens_expiry").on(t.expiresAt),
+]);
 
 /** The claim SMS bearer token is random; only its digest is persisted. */
 export const smsClaimTokens = pgTable("sms_claim_tokens", {

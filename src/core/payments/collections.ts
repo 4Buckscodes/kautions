@@ -16,7 +16,7 @@ import type { ProviderResult } from "../adapters/payment";
 import { assertState, lockEscrow, transition, type Actor } from "../escrow/state-machine";
 import { Messages } from "../escrow/messages";
 import { parse } from "../escrow/service";
-import { partyLink } from "../access";
+import { issuePartyAccessLink } from "../party-access";
 import { appBaseUrl } from "../util/config";
 
 /** Prefix of failure_reason on a collection whose payment arrived with the wrong amount (needs a human). */
@@ -102,7 +102,7 @@ export async function startCheckout(actor: Actor, escrowId: string, body: unknow
   const input = parse(checkoutInput, body);
   const { escrow, t, email } = await reserveCollection(actor, escrowId, attemptKey);
   const baseUrl = appBaseUrl(origin);
-  const callbackUrl = input.callback_url ?? partyLink(escrow.id, escrow.payerId, "", origin);
+  const callbackUrl = input.callback_url ?? (await issuePartyAccessLink({ kind: "system" }, escrow.id, "payer", "", origin, false)).url;
   const { authorizationUrl, providerRef } = await getAdapters().payment.initializeCheckout({
     amountKobo: t.amountKobo,
     currency: escrow.currency,

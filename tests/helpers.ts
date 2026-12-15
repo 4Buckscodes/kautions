@@ -4,7 +4,8 @@ import { migrate } from "@/core/db/migrate";
 import { handleApiRequest } from "@/core/http/router";
 import { seedDemo, seedProfiles, DEMO } from "@/seed";
 import { ProfileRegistry } from "@/core/profiles/registry";
-import { partyToken } from "@/core/access";
+import { partyAccessTokens } from "@/core/db/schema";
+import { sha256Hex } from "@/core/util/crypto";
 import { setAdapters } from "@/core/adapters";
 import { MockPaymentAdapter } from "@/core/adapters/payment";
 import { ConsoleNotificationAdapter } from "@/core/adapters/notification";
@@ -60,6 +61,7 @@ export async function uploadEvidence(escrowId: string, slot: string, uploaderId:
 
 const SLOTS = ["living_room", "bedrooms", "bathrooms", "kitchen_appliances", "ac_tv_electronics"];
 
+const issuedTestTokens = new Map<string, { payer: string; holder: string }>();
 export async function createEscrowRecord(amountKobo = 10_000_000) {
   const r = await api("POST", "/v1/escrows", {
     profile_id: "short_stay_ng",
@@ -69,7 +71,14 @@ export async function createEscrowRecord(amountKobo = 10_000_000) {
     amount_kobo: amountKobo,
   });
   if (r.status !== 201) throw new Error(`create failed: ${JSON.stringify(r.body)}`);
-  return r.body.escrow as { id: string; payer_id: string; holder_id: string; fee_kobo: number; amount_kobo: number };
+  const e = r.body.escrow as { id: string; payer_id: string; holder_id: string; fee_kobo: number; amount_kobo: number };
+  const payer = randomUUID(), holder = randomUUID();
+  await db().insert(partyAccessTokens).values([
+    { escrowId: e.id, userId: DEMO.payerId, tokenHash: sha256Hex(payer), expiresAt: new Date(Date.now() + 30 * 86400_000) },
+    { escrowId: e.id, userId: DEMO.holderId, tokenHash: sha256Hex(holder), expiresAt: new Date(Date.now() + 30 * 86400_000) },
+  ]);
+  issuedTestTokens.set(e.id, { payer, holder });
+  return e;
 }
 
 export async function createFundedEscrow({ amountKobo = 10_000_000 } = {}) {
@@ -119,5 +128,5 @@ export async function setupPendingClaim({ amountKobo = 4_000_000, depositKobo = 
   return { escrow: e, claim: r.body.claim as { id: string; escrow_id: string }, smsLink: r.body.claim_sms_link as string };
 }
 
-export const payerToken = (escrowId: string) => partyToken(escrowId, DEMO.payerId);
-export const holderToken = (escrowId: string) => partyToken(escrowId, DEMO.holderId);
+export const payerToken = (escrowId: string) => issuedTestTokens.get(escrowId)?.payer ?? "";
+export const holderToken = (escrowId: string) => issuedTestTokens.get(escrowId)?.holder ?? "";
