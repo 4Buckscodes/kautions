@@ -1,5 +1,7 @@
 import { MockPaymentAdapter, type IPaymentProvider } from "./payment";
 import { PaystackAdapter } from "./paystack";
+import { TermiiAdapter } from "./termii";
+import { log } from "../util/log";
 import { ConsoleNotificationAdapter, type INotificationProvider } from "./notification";
 import { MockKycAdapter, type IKycProvider } from "./kyc";
 
@@ -31,7 +33,23 @@ function build(): Adapters {
         });
       },
     }),
-    notification: pick<INotificationProvider>("NOTIFICATION_PROVIDER", "console", { console: () => new ConsoleNotificationAdapter() }),
+    notification: pick<INotificationProvider>("NOTIFICATION_PROVIDER", "console", {
+      console: () => {
+        if (process.env.NODE_ENV === "production" && process.env.DEMO_MODE !== "true") {
+          log.warn("notification.console_in_production", {
+            message: "NOTIFICATION_PROVIDER=console in production without DEMO_MODE=true: real parties will NOT receive SMS. Set NOTIFICATION_PROVIDER=termii.",
+          });
+        }
+        return new ConsoleNotificationAdapter();
+      },
+      termii: () => {
+        const apiKey = process.env.TERMII_API_KEY;
+        const senderId = process.env.TERMII_SENDER_ID;
+        if (!apiKey) throw new Error("NOTIFICATION_PROVIDER=termii requires TERMII_API_KEY");
+        if (!senderId) throw new Error("NOTIFICATION_PROVIDER=termii requires TERMII_SENDER_ID");
+        return new TermiiAdapter({ apiKey, senderId, channel: process.env.TERMII_CHANNEL || undefined, baseUrl: process.env.TERMII_BASE_URL || undefined });
+      },
+    }),
     kyc: pick<IKycProvider>("KYC_PROVIDER", "mock", { mock: () => new MockKycAdapter() }),
   };
 }

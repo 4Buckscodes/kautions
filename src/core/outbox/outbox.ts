@@ -5,6 +5,7 @@ import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { escrows, outboxEvents, tenants, transactions, users, type OutboxKind } from "../db/schema";
 import { getDb, withTx, type Db, type Tx } from "../db/client";
 import { getAdapters } from "../adapters";
+import { isPermanentNotificationError } from "../adapters/notification";
 import { hmacSha256Hex } from "../util/crypto";
 import { log } from "../util/log";
 
@@ -105,7 +106,7 @@ export async function flushOutbox(opts: { limit?: number; db?: Db } = {}): Promi
         delivered++;
       } catch (err) {
         const attempts = ev.attempts + 1;
-        const dead = attempts >= MAX_ATTEMPTS;
+        const dead = attempts >= MAX_ATTEMPTS || isPermanentNotificationError(err);
         failed++;
         if (dead && ev.kind === "PAYOUT") await deadLetterPayout(db, ev).catch(() => undefined);
         log.warn("outbox.delivery_failed", { id: ev.id, kind: ev.kind, eventType: ev.eventType, attempts, dead, error: (err as Error).message });
