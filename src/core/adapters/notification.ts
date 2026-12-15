@@ -28,3 +28,9 @@ export class ConsoleNotificationAdapter implements INotificationProvider {
     return this.record("whatsapp", to, text);
   }
 }
+
+/** Delivery cannot succeed however often it is retried (bad number, bad sender, no balance): the outbox dead-letters it at once. */
+export class NotificationPermanentError extends Error {
+  readonly permanent = true;
+}
+export const isPermanentNotificationError = (e: unknown): boolean => e instanceof NotificationPermanentError;

@@ -200,6 +200,25 @@ With `PAYMENT_PROVIDER=mock`, the **Pay** button opens a local `/mock-checkout` 
 
 The adapter was built against Paystack's published OpenAPI spec (PaystackOSS/openapi) and is tested against an in-memory fake of that API (`tests/fake-paystack.ts`). It has **not** been run against Paystack's live test mode yet.
 
+## Real SMS with Termii
+
+Set `NOTIFICATION_PROVIDER=termii` plus:
+
+| Variable | Notes |
+|---|---|
+| `TERMII_API_KEY` | required; store as a Sensitive variable. Sent only in the request body, never logged |
+| `TERMII_SENDER_ID` | required; the approved sender name |
+| `TERMII_CHANNEL` | `dnd` (default) or `generic` |
+| `TERMII_BASE_URL` | optional; Termii base URLs are per account (default `https://api.ng.termii.com`) |
+
+- Nigerian networks only deliver from an **approved sender ID**; register it in the Termii dashboard first (takes days).
+- Messages are transactional, so the default `dnd` route is used (reaches numbers on Do-Not-Disturb). `generic` is cheaper but is blocked for DND numbers and often for non-approved senders.
+- Keep wallet balance on the Termii account; "insufficient balance" is treated as a permanent failure.
+- Phone numbers are normalised to `234XXXXXXXXXX` (accepts `0803...`, `234803...`, `+234803...`).
+- Network errors, timeouts, 429 and 5xx are retried by the outbox with backoff; other 4xx (invalid number, bad sender, no balance) are dead-lettered immediately (status `FAILED`, visible in `lastError`).
+- Production with `NOTIFICATION_PROVIDER=console` and no `DEMO_MODE=true` logs a loud `notification.console_in_production` warning.
+- First test with a number you own. The adapter is verified only against an in-memory fake (`tests/fake-termii.ts`) built from Termii's documented request shape; it has **not** been run against the real Termii API.
+
 ## Deviations from the spec (and why)
 
 - **Hard-coded 48h in the spec's claim handler** would violate the spec's own Layer A rule; windows come from the pinned profile.
@@ -217,7 +236,7 @@ The adapter was built against Paystack's published OpenAPI spec (PaystackOSS/ope
 
 ## Not production-ready yet
 
-- Termii/WhatsApp and Dojah adapters (interfaces exist; only mocks are implemented). Paystack is implemented but not yet exercised against live test mode.
+- WhatsApp and Dojah adapters (interfaces exist; only mocks are implemented). Termii SMS and Paystack are implemented but not yet exercised against live APIs.
 - Automatic refund of duplicate payments (flagged for ops; refund via the Paystack dashboard for now).
 - Final cash-out ledger leg (settlement clearing → bank) when a transfer settles.
 - Real operator identity: the console's mediator picker is a demo stand-in behind basic auth.
