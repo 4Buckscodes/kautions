@@ -7,7 +7,7 @@ import { MockKycAdapter } from "@/core/adapters/kyc";
 import { assertBalanced, Postings } from "@/core/ledger/ledger";
 import { TRANSITIONS } from "@/core/escrow/state-machine";
 import { formatMinor } from "@/core/util/money";
-import { partyToken, signedMediaPath, verifyMediaSignature, verifyPartyToken } from "@/core/access";
+import { signedMediaPath, verifyMediaSignature } from "@/core/access";
 
 const profile = parseProfile(JSON.parse(fs.readFileSync("profiles/short_stay_ng/1.0.0.json", "utf8")));
 
@@ -62,10 +62,7 @@ describe("mock KYC", () => {
 });
 
 describe("signed links", () => {
-  it("party tokens and media URLs verify and expire", () => {
-    const t = partyToken("e1", "u1");
-    expect(verifyPartyToken("e1", t)).toBe("u1");
-    expect(verifyPartyToken("e2", t)).toBeNull();
+  it("media URLs verify and expire", () => {
     const u = new URL(signedMediaPath("ev1"), "http://x");
     expect(verifyMediaSignature("ev1", u.searchParams.get("exp"), u.searchParams.get("sig"))).toBe(true);
     expect(verifyMediaSignature("ev2", u.searchParams.get("exp"), u.searchParams.get("sig"))).toBe(false);

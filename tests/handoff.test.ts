@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { linkCode, LINK_CODE_ALPHABET, partyToken, smsClaimLink } from "@/core/access";
+import { linkCode, LINK_CODE_ALPHABET, smsClaimLink } from "@/core/access";
 import { verifySmsClaimToken } from "@/core/claims/sms-tokens";
 import { normalizeConnectionString } from "@/core/db/client";
 import { claims, disputes, escrows, smsClaimTokens, subjectsOfDeposit, tenants, transactions, verticalProfiles } from "@/core/db/schema";
@@ -30,19 +30,22 @@ describe("SMS link-check codes", () => {
     expect(LINK_CODE_ALPHABET).not.toMatch(/[01OIL]/);
   });
 
-  it("returns both codes beside the unchanged tenant/ops URLs and never exposes them as another party's link", async () => {
+  it("never exposes bearer URLs in the escrow graph and issues scoped party links separately", async () => {
     const e = await createEscrowRecord();
     for (const key of [undefined, OPS_KEY]) {
       const r = await api("GET", `/v1/escrows/${e.id}`, undefined, { key });
       expect(r.status).toBe(200);
-      expect(r.body.links).toMatchObject({ payer_link_code: linkCode(e.id, DEMO.payerId), holder_link_code: linkCode(e.id, DEMO.holderId) });
-      expect(r.body.links.payer_link).toEqual({ url: r.body.links.payer, link_code: linkCode(e.id, DEMO.payerId) });
-      expect(r.body.links.holder_link).toEqual({ url: r.body.links.holder, link_code: linkCode(e.id, DEMO.holderId) });
+      expect(r.body.links).toBeUndefined();
       expect(r.body.payer.link_code).toBe(linkCode(e.id, DEMO.payerId));
       expect(r.body.holder.link_code).toBe(linkCode(e.id, DEMO.holderId));
-      expect(r.body.links.payer).toContain(`/e/${e.id}?t=`);
-      expect(r.body.links.holder).toContain(`/e/${e.id}?t=`);
     }
+    const payer = await api("POST", `/v1/escrows/${e.id}/party-links`, { party: "payer" });
+    const holder = await api("POST", `/v1/escrows/${e.id}/party-links`, { party: "holder" });
+    expect(payer.status).toBe(201);
+    expect(holder.status).toBe(201);
+    expect(payer.body.url).toContain(`/e/${e.id}?t=`);
+    expect(holder.body.url).toContain(`/e/${e.id}?t=`);
+    expect(new URL(payer.body.url).searchParams.get("t")).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const party = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: payerToken(e.id) });
     expect(party.headers.get("cache-control")).toBe("private, no-store");
     expect(party.body.links).toBeUndefined();

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { desc } from "drizzle-orm";
 import { getDb } from "@/core/db/client";
 import { escrows } from "@/core/db/schema";
-import { partyLink } from "@/core/access";
+import { issuePartyAccessLink } from "@/core/party-access";
 import { fmt, ProtectedBy, StateBadge } from "@/components/ui";
 import { DemoBanner } from "@/components/demo-banner";
 import { demoMode } from "@/core/util/config";
@@ -98,12 +98,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           <h2>Development demo escrows</h2>
           {recent.length === 0 && <small>None yet. Run the demo script or POST /v1/escrows.</small>}
           <div className="stack">
-            {recent.map((e) => <div key={e.id} className="card">
+            {(await Promise.all(recent.map(async (e) => ({ e, holderUrl: (await issuePartyAccessLink({ kind: "system" }, e.id, "holder", "", undefined, false)).url, payerUrl: (await issuePartyAccessLink({ kind: "system" }, e.id, "payer", "", undefined, false)).url })))).map(({ e, holderUrl, payerUrl }) => <div key={e.id} className="card">
               <div className="row" style={{justifyContent:"space-between"}}><code>{e.id.slice(0,8)}</code><StateBadge state={e.state}/></div>
               <small>{fmt(e.amountKobo,e.currency)} · held {fmt(e.heldBalanceKobo,e.currency)}</small>
               <div className="row" style={{marginTop:".6rem",flexWrap:"wrap"}}>
-                <a className="btn btn-secondary btn-sm" href={partyLink(e.id,e.holderId)}>Holder app</a>
-                <a className="btn btn-secondary btn-sm" href={partyLink(e.id,e.payerId)}>Payer app</a>
+                <a className="btn btn-secondary btn-sm" href={holderUrl}>Holder app</a>
+                <a className="btn btn-secondary btn-sm" href={payerUrl}>Payer app</a>
                 <Link className="btn btn-secondary btn-sm" href={`/ops/escrows/${e.id}`}>Ops</Link>
               </div>
             </div>)}

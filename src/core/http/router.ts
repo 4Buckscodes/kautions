@@ -13,6 +13,7 @@ import { WebhookSignatureError } from "../adapters/payment";
 import { setRetentionHold } from "../retention/hold";
 import { fileClaim, respondToClaim } from "../claims/service";
 import { revokeSmsClaimToken } from "../claims/sms-tokens";
+import { issuePartyAccessLink, revokePartyAccessLink } from "../party-access";
 import { adjudicateDispute } from "../disputes/service";
 import { getEscrowGraph, listOpsEscrows, serializeEscrow } from "../escrow/queries";
 import { assertEscrowAccess, type Actor } from "../escrow/state-machine";
@@ -88,6 +89,17 @@ route("GET", "/v1/escrows/:id", "tenant_or_ops", async ({ principal, params }) =
   status: 200,
   body: await getEscrowGraph(actorOf(principal), params.id!),
 }));
+
+route("POST", "/v1/escrows/:id/party-links", "tenant_or_ops", async ({ principal, params, body, req }) => {
+  const input = body as { party?: "payer" | "holder"; path?: string } | undefined;
+  if (input?.party !== "payer" && input?.party !== "holder") throw new ValidationError("party must be payer or holder");
+  const actor = principal?.kind === "tenant" ? { kind: "tenant" as const, tenantId: principal.tenantId } : { kind: "ops" as const };
+  return { status: 201, body: await issuePartyAccessLink(actor, params.id!, input.party, input.path ?? "", requestOrigin(req)) };
+});
+route("POST", "/v1/escrows/:id/party-links/:userId/revoke", "tenant_or_ops", async ({ principal, params }) => {
+  const actor = principal?.kind === "tenant" ? { kind: "tenant" as const, tenantId: principal.tenantId } : { kind: "ops" as const };
+  return { status: 200, body: await revokePartyAccessLink(actor, params.id!, params.userId!) };
+});
 
 route("POST", "/v1/escrows/:id/fund", "tenant", async ({ principal, params, body, idemKey }) => {
   const r = await fundEscrow(actorOf(principal), params.id!, body, idemKey!);

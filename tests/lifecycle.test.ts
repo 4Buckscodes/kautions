@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
-import { claims, disputes, escrows, outboxEvents, transactions } from "@/core/db/schema";
+import { claims, disputes, escrows, outboxEvents, partyAccessTokens, transactions } from "@/core/db/schema";
 import { flushOutbox, signWebhook } from "@/core/outbox/outbox";
 import { sweepSilentClaims } from "@/core/timers/sweeps";
 import { verifyAuditChain } from "@/core/audit/audit";
@@ -263,6 +263,27 @@ describe("API security", () => {
     await getPool().query(`INSERT INTO tenants(name, api_key_hash, default_profile_id) VALUES ('Other', $1, 'short_stay_ng')`, [hashApiKey("kt_other")]);
     expect((await api("GET", `/v1/escrows/${e.id}`, undefined, { key: "kt_other" })).status).toBe(404);
     expect((await api("POST", `/v1/escrows/${e.id}/fund`, { pssp_token: "t" }, { key: "kt_other" })).status).toBe(404);
+  });
+
+  it("party links expire, revoke immediately, and can be safely reissued", async () => {
+    const e = await createEscrowRecord();
+    const original = payerToken(e.id);
+    expect((await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: original })).status).toBe(200);
+    const [stored] = await db().select().from(partyAccessTokens).where(eq(partyAccessTokens.escrowId, e.id));
+    await db().update(partyAccessTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(partyAccessTokens.id, stored!.id));
+    expect((await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: original })).status).toBe(401);
+
+    const issued = await api("POST", `/v1/escrows/${e.id}/party-links`, { party: "payer" });
+    expect(issued.status).toBe(201);
+    const fresh = new URL(issued.body.url).searchParams.get("t")!;
+    expect(fresh).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect((await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: fresh })).status).toBe(200);
+
+    const revoked = await api("POST", `/v1/escrows/${e.id}/party-links/${DEMO.payerId}/revoke`, {});
+    expect(revoked.status).toBe(200);
+    expect(revoked.body.revoked_count).toBeGreaterThan(0);
+    expect((await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: fresh })).status).toBe(401);
+    expect((await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: `${DEMO.payerId}.legacy-signature-token-value` })).status).toBe(401);
   });
 
   it("party links are bound to one escrow and cannot be forged", async () => {

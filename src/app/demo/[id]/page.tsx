@@ -4,7 +4,8 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/core/db/client";
 import { outboxEvents } from "@/core/db/schema";
 import { getEscrowGraph } from "@/core/escrow/queries";
-import { partyLink, verifyDemoToken } from "@/core/access";
+import { verifyDemoToken } from "@/core/access";
+import { issuePartyAccessLink } from "@/core/party-access";
 import { demoMode } from "@/core/util/config";
 import { DEMO } from "@/seed";
 import { fmt, fmtDate, ProtectedBy, StateBadge } from "@/components/ui";
@@ -46,9 +47,13 @@ export default async function DemoHub({ params, searchParams }: { params: Promis
     .map((m) => m.payloadJson as { channel: string; user_id?: string; text: string })
     .filter((p) => p.channel === "sms");
 
+  const [guestLink, hostLink] = await Promise.all([
+    issuePartyAccessLink({ kind: "system" }, id, "payer", "", undefined, false),
+    issuePartyAccessLink({ kind: "system" }, id, "holder", "", undefined, false),
+  ]);
   const roles = [
-    { key: "guest", title: `${lx.deposit_payer} app`, sub: graph.payer.full_name, href: partyLink(id, escrow.payer_id) },
-    { key: "host", title: `${lx.deposit_holder} app`, sub: graph.holder.full_name, href: partyLink(id, escrow.holder_id) },
+    { key: "guest", title: `${lx.deposit_payer} app`, sub: graph.payer.full_name, href: guestLink.url },
+    { key: "host", title: `${lx.deposit_holder} app`, sub: graph.holder.full_name, href: hostLink.url },
     { key: "mediator", title: "Kautions mediator", sub: "Case file & settlement", href: `/demo/${id}/mediate?k=${k}` },
   ] as const;
 

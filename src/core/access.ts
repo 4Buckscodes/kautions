@@ -19,23 +19,6 @@ export function linkCode(escrowId: string, userId: string): string {
   return `${raw.slice(0, 3)}·${raw.slice(3)}`;
 }
 
-export function partyToken(escrowId: string, userId: string): string {
-  return `${userId}.${sig(`party:${escrowId}:${userId}`)}`;
-}
-
-/** Returns the user id the token was issued to, or null. Caller still checks the user is a party. */
-export function verifyPartyToken(escrowId: string, token: string | null | undefined): string | null {
-  if (!token) return null;
-  const dot = token.indexOf(".");
-  if (dot < 1) return null;
-  const userId = token.slice(0, dot);
-  return safeEqual(token.slice(dot + 1), sig(`party:${escrowId}:${userId}`)) ? userId : null;
-}
-
-export function partyLink(escrowId: string, userId: string, path = "", origin?: string): string {
-  return `${appBaseUrl(origin)}/e/${escrowId}${path}?t=${encodeURIComponent(partyToken(escrowId, userId))}`;
-}
-
 const SMS_TOKEN = /^[A-Za-z0-9_-]{44}$/;
 export const isSmsClaimToken = (token: string | null | undefined): token is string => typeof token === "string" && SMS_TOKEN.test(token);
 
