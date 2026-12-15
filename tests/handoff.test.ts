@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { linkCode, LINK_CODE_ALPHABET, partyToken, smsClaimLink } from "@/core/access";
+import { linkCode, LINK_CODE_ALPHABET, smsClaimLink } from "@/core/access";
 import { verifySmsClaimToken } from "@/core/claims/sms-tokens";
 import { normalizeConnectionString } from "@/core/db/client";
 import { claims, disputes, escrows, smsClaimTokens, subjectsOfDeposit, tenants, transactions, verticalProfiles } from "@/core/db/schema";
@@ -36,14 +36,14 @@ describe("SMS link-check codes", () => {
       const r = await api("GET", `/v1/escrows/${e.id}`, undefined, { key });
       expect(r.status).toBe(200);
       expect(r.body.links).toMatchObject({ payer_link_code: linkCode(e.id, DEMO.payerId), holder_link_code: linkCode(e.id, DEMO.holderId) });
-      expect(r.body.links.payer_link).toEqual({ url: r.body.links.payer, link_code: linkCode(e.id, DEMO.payerId) });
-      expect(r.body.links.holder_link).toEqual({ url: r.body.links.holder, link_code: linkCode(e.id, DEMO.holderId) });
+      expect(r.body.links.payer_link).toEqual({ url: r.body.links.payer, link_code: linkCode(e.id, DEMO.payerId), status: "active", expires_at: expect.any(String), revoked_at: null });
+      expect(r.body.links.holder_link).toEqual({ url: r.body.links.holder, link_code: linkCode(e.id, DEMO.holderId), status: "active", expires_at: expect.any(String), revoked_at: null });
       expect(r.body.payer.link_code).toBe(linkCode(e.id, DEMO.payerId));
       expect(r.body.holder.link_code).toBe(linkCode(e.id, DEMO.holderId));
       expect(r.body.links.payer).toContain(`/e/${e.id}?t=`);
       expect(r.body.links.holder).toContain(`/e/${e.id}?t=`);
     }
-    const party = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: payerToken(e.id) });
+    const party = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: await payerToken(e.id) });
     expect(party.headers.get("cache-control")).toBe("private, no-store");
     expect(party.body.links).toBeUndefined();
     expect(party.body.payer.link_code).toBeUndefined();
@@ -60,7 +60,7 @@ describe("SMS link-check codes", () => {
     const valid = await GET(req as any, { params: Promise.resolve({ token }) });
     expect(valid.status).toBe(302);
     expect(valid.headers.get("location")).toBe(`/e/${e.id}/respond?t=${encodeURIComponent(token)}`);
-    expect(valid.headers.get("location")).not.toContain(payerToken(e.id));
+    expect(valid.headers.get("location")).not.toContain(await payerToken(e.id));
     expect(valid.headers.get("cache-control")).toBe("no-store");
     expect(valid.headers.get("referrer-policy")).toBe("no-referrer");
     expect(await verifySmsClaimToken(token)).toEqual({ claimId: claim.id, escrowId: e.id, payerId: DEMO.payerId });
@@ -127,7 +127,7 @@ describe("SMS link-check codes", () => {
     expect((await api("POST", `/v1/ops/claims/${a.claim.id}/revoke-sms-link`, undefined, { key: OPS_KEY })).status).toBe(200);
     expect(await verifySmsClaimToken(token)).toBeNull();
     expect((await api("POST", `/v1/party/escrows/${a.escrow.id}/claims/${a.claim.id}/respond`, { action: "ACCEPT" }, { key: null, party: token })).status).toBe(401);
-    expect((await api("GET", `/v1/party/escrows/${a.escrow.id}`, undefined, { key: null, party: payerToken(a.escrow.id) })).status).toBe(200);
+    expect((await api("GET", `/v1/party/escrows/${a.escrow.id}`, undefined, { key: null, party: await payerToken(a.escrow.id) })).status).toBe(200);
     const b = await setupPendingClaim();
     const bToken = tokenFrom(b.smsLink);
     expect((await api("POST", `/v1/party/escrows/${b.escrow.id}/claims/${b.claim.id}/respond`, { action: "CONTEST", rebuttal_text: "Already damaged" }, { key: null, party: bToken })).status).toBe(200);
@@ -144,14 +144,14 @@ describe("SMS link-check codes", () => {
     expect(await verifySmsClaimToken(token)).toBeNull();
     expect((await db().select().from(smsClaimTokens).where(eq(smsClaimTokens.claimId, a.claim.id)))[0]!.revokedAt).toBeInstanceOf(Date);
     expect((await db().select().from(claims).where(eq(claims.id, a.claim.id)))[0]!.state).toBe("ESCALATED_SILENCE");
-    expect((await api("GET", `/v1/party/escrows/${a.escrow.id}`, undefined, { key: null, party: payerToken(a.escrow.id) })).status).toBe(200);
+    expect((await api("GET", `/v1/party/escrows/${a.escrow.id}`, undefined, { key: null, party: await payerToken(a.escrow.id) })).status).toBe(200);
   });
 
   it("allows only counter evidence for the linked payer and does not return the payer token to a holder", async () => {
     const e = await createFundedEscrow();
     await checkIn(e.id);
     await checkOut(e.id);
-    const filed = await api("POST", `/v1/party/escrows/${e.id}/claims`, { reason_code: "appliance_damage", amount_kobo: 4_000_000, description: "Cracked screen" }, { key: null, party: holderToken(e.id) });
+    const filed = await api("POST", `/v1/party/escrows/${e.id}/claims`, { reason_code: "appliance_damage", amount_kobo: 4_000_000, description: "Cracked screen" }, { key: null, party: await holderToken(e.id) });
     expect(filed.status).toBe(201);
     expect(filed.body.claim_sms_link).toBeUndefined();
     const { outboxEvents } = await import("@/core/db/schema");
@@ -166,7 +166,7 @@ describe("SMS link-check codes", () => {
     expect((await api("POST", `/v1/party/escrows/${e.id}/claims/${filed.body.claim.id}/evidence`, undefined, { key: null, party: token, form })).status).toBe(422);
     expect((await api("POST", `/v1/party/escrows/${e.id}/evidence`, undefined, { key: null, party: token, form })).status).toBe(401);
     form.set("slot_key", "counter_evidence");
-    expect((await api("POST", `/v1/party/escrows/${e.id}/claims/${filed.body.claim.id}/evidence`, undefined, { key: null, party: holderToken(e.id), form })).status).toBe(403);
+    expect((await api("POST", `/v1/party/escrows/${e.id}/claims/${filed.body.claim.id}/evidence`, undefined, { key: null, party: await holderToken(e.id), form })).status).toBe(403);
   });
 });
 
@@ -188,12 +188,12 @@ describe("subject photo allowlist", () => {
     try {
       const e = await createEscrowRecord();
       await db().update(subjectsOfDeposit).set({ attributesJson: { photo_url: "https://evil.test/photo.jpg", private_note: "private", bedrooms: 2 } }).where(eq(subjectsOfDeposit.id, DEMO.subjectId));
-      const party = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: payerToken(e.id) });
+      const party = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: await payerToken(e.id) });
       expect(party.body.subject.attributes).toEqual({ bedrooms: 2 });
       const tenant = await api("GET", `/v1/escrows/${e.id}`);
       expect(tenant.body.subject.attributes).toEqual({ private_note: "private", bedrooms: 2 });
       await db().update(subjectsOfDeposit).set({ attributesJson: { photo_url: DEMO_PHOTO_URL } }).where(eq(subjectsOfDeposit.id, DEMO.subjectId));
-      const photo = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: payerToken(e.id) });
+      const photo = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: await payerToken(e.id) });
       expect(photo.body.subject.attributes.photo_url).toBe(DEMO_PHOTO_URL);
       expect(subjectAttributes({ photo_url: DEMO_PHOTO_URL }, true)).toEqual({ photo_url: DEMO_PHOTO_URL });
     } finally { vi.unstubAllEnvs(); }
@@ -237,28 +237,28 @@ describe("payer check-in evidence boundary", () => {
     const e = await createFundedEscrow();
     const other = await createFundedEscrow();
     const draft = await uploadEvidence(e.id, "living_room", DEMO.holderId);
-    const before = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: payerToken(e.id) });
+    const before = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: await payerToken(e.id) });
     expect(before.body.evidence).toEqual([]);
     expect(before.body.inspections).toEqual([]);
     await checkIn(e.id);
     await checkIn(other.id);
-    const payer = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: payerToken(e.id) });
+    const payer = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: await payerToken(e.id) });
     expect(payer.body.evidence).toHaveLength(5);
     expect(payer.body.evidence.every((x: any) => x.phase === "CHECK_IN" && x.url && x.sha256)).toBe(true);
     expect(payer.body.evidence.some((x: any) => x.id === draft)).toBe(false);
     expect(payer.body.inspections[0].payload.custom_fields).toEqual({ keycard_count: 2, pre_existing_defects: ["Minor scratch on TV bezel (bottom-left)"] });
     expect(payer.body.holder.phone).toBeUndefined();
-    const foreign = await api("GET", `/v1/party/escrows/${other.id}`, undefined, { key: null, party: partyToken(e.id, DEMO.payerId) });
+    const foreign = await api("GET", `/v1/party/escrows/${other.id}`, undefined, { key: null, party: await payerToken(e.id) });
     expect(foreign.status).toBe(401);
-    const holder = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: holderToken(e.id) });
+    const holder = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: await holderToken(e.id) });
     expect(holder.body.evidence).toHaveLength(5);
     await checkOut(e.id);
-    const afterCheckout = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: payerToken(e.id) });
+    const afterCheckout = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: await payerToken(e.id) });
     expect(afterCheckout.body.evidence).toHaveLength(5);
     expect(afterCheckout.body.inspections).toHaveLength(1);
     const claim = await api("POST", `/v1/escrows/${e.id}/claims`, { filer_id: DEMO.holderId, reason_code: "appliance_damage", amount_kobo: 1_000_000, description: "Cracked screen" });
     expect(claim.status).toBe(201);
-    const afterClaim = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: payerToken(e.id) });
+    const afterClaim = await api("GET", `/v1/party/escrows/${e.id}`, undefined, { key: null, party: await payerToken(e.id) });
     expect(afterClaim.body.evidence).toHaveLength(10);
     expect(afterClaim.body.inspections).toHaveLength(2);
   });
@@ -268,10 +268,10 @@ describe("party-visible dispute and ledger fields", () => {
   it("shows the decision and financial facts to both parties while hiding internal mediator and provider fields", async () => {
     const { escrow, claim } = await setupPendingClaim({ amountKobo: 8_000_000 });
     const other = await createFundedEscrow();
-    const contest = await api("POST", `/v1/party/escrows/${escrow.id}/claims/${claim.id}/respond`, { action: "CONTEST", rebuttal_text: "Already damaged" }, { key: null, party: payerToken(escrow.id) });
+    const contest = await api("POST", `/v1/party/escrows/${escrow.id}/claims/${claim.id}/respond`, { action: "CONTEST", rebuttal_text: "Already damaged" }, { key: null, party: await payerToken(escrow.id) });
     expect(contest.status).toBe(200);
     const disputeId = contest.body.dispute.id as string;
-    const pending = await api("GET", `/v1/party/escrows/${escrow.id}`, undefined, { key: null, party: payerToken(escrow.id) });
+    const pending = await api("GET", `/v1/party/escrows/${escrow.id}`, undefined, { key: null, party: await payerToken(escrow.id) });
     expect(pending.body.disputes).toHaveLength(1);
     expect(pending.body.disputes[0]).toMatchObject({ id: disputeId, claim_id: claim.id, opened_reason: "CONTESTED", mediator_id: null, requires_senior: null, decision: null, awarded_holder_kobo: null, refunded_payer_kobo: null, rationale: null, resolved_at: null });
     expect(pending.body.disputes[0].created_at).toBeTruthy();
@@ -284,8 +284,8 @@ describe("party-visible dispute and ledger fields", () => {
     await db().update(transactions).set({ psspTxRef: "holder-provider-ref", failureReason: "holder failure" }).where(and(eq(transactions.escrowId, escrow.id), eq(transactions.txType, "PAYOUT_HOLDER")));
     await db().update(transactions).set({ psspTxRef: "collection-provider-ref", failureReason: "internal collection failure" }).where(and(eq(transactions.escrowId, escrow.id), eq(transactions.txType, "COLLECTION")));
     await db().update(escrows).set({ psspRef: "collection-provider-ref", retentionHold: true, retentionHoldReason: "internal legal reason" }).where(eq(escrows.id, escrow.id));
-    const payer = await api("GET", `/v1/party/escrows/${escrow.id}`, undefined, { key: null, party: payerToken(escrow.id) });
-    const holder = await api("GET", `/v1/party/escrows/${escrow.id}`, undefined, { key: null, party: holderToken(escrow.id) });
+    const payer = await api("GET", `/v1/party/escrows/${escrow.id}`, undefined, { key: null, party: await payerToken(escrow.id) });
+    const holder = await api("GET", `/v1/party/escrows/${escrow.id}`, undefined, { key: null, party: await holderToken(escrow.id) });
     for (const graph of [payer, holder]) {
       expect(graph.status).toBe(200);
       expect(graph.body.disputes[0]).toMatchObject({ id: disputeId, claim_id: claim.id, opened_reason: "CONTESTED", mediator_id: null, requires_senior: null, decision: "SPLIT_CUSTOM", awarded_holder_kobo: 5_000_000, refunded_payer_kobo: 3_000_000, rationale });

@@ -117,6 +117,19 @@ export const escrows = pgTable("escrows", {
 });
 export type Escrow = typeof escrows.$inferSelect;
 
+/** Per-party invitation state. The random nonce is not a bearer token; only a digest of the signed token is stored. */
+export const partyInvitations = pgTable("party_invitations", {
+  escrowId: uuid("escrow_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  nonce: varchar("nonce", { length: 22 }).notNull(),
+  tokenHash: varchar("token_hash", { length: 64 }),
+  expiresAt: ts("expires_at").notNull(),
+  legacyExpiresAt: ts("legacy_expires_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  revokedAt: ts("revoked_at"),
+}, (t) => [primaryKey({ columns: [t.escrowId, t.userId] }), index("idx_party_invitations_expiry").on(t.expiresAt)]);
+export type PartyInvitation = typeof partyInvitations.$inferSelect;
+
 export const INSPECTION_TYPES = ["CHECK_IN", "CHECK_OUT"] as const;
 export type InspectionType = (typeof INSPECTION_TYPES)[number];
 

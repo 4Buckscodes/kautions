@@ -20,7 +20,8 @@ import { ProfileRegistry } from "../profiles/registry";
 import type { ProfileConfig } from "../profiles/schema";
 import { escrowAccountBalances, escrowLedgerTotals } from "../ledger/ledger";
 import { verifyAuditChain } from "../audit/audit";
-import { linkCode, partyLink, signedMediaPath } from "../access";
+import { linkCode, signedMediaPath } from "../access";
+import { getPartyLinks, requirePartyInvitation } from "./invitations";
 import { assertEscrowAccess, type Actor } from "./state-machine";
 import { dueDates, policyFor } from "../retention/policy";
 import { feeBreakdown } from "./service";
@@ -29,12 +30,13 @@ import { subjectAttributes } from "./subject";
 const HOUR = 3_600_000;
 
 /** Complete escrow entity graph (spec: GET /v1/escrows/:id). */
-export async function getEscrowGraph(actor: Actor, escrowId: string, claimId?: string) {
+export async function getEscrowGraph(actor: Actor, escrowId: string, claimId?: string, origin?: string) {
   const db = getDb();
   if (!/^[0-9a-f-]{36}$/i.test(escrowId)) throw new NotFoundError("Escrow");
   const [escrow] = await db.select().from(escrows).where(eq(escrows.id, escrowId));
   if (!escrow) throw new NotFoundError("Escrow");
   assertEscrowAccess(actor, escrow);
+  if (actor.kind === "party" && actor.invitationToken) await requirePartyInvitation(escrowId, actor.invitationToken, db);
   const profile = await ProfileRegistry.load(escrow.profileId, escrow.profileVersion);
 
   const [subject] = await db.select().from(subjectsOfDeposit).where(eq(subjectsOfDeposit.id, escrow.subjectId));
@@ -148,15 +150,7 @@ export async function getEscrowGraph(actor: Actor, escrowId: string, claimId?: s
     })) : txRows,
     ledger: { entries: ledger, totals, balanced: totals.debit === totals.credit, accounts: await escrowAccountBalances(db, escrow.id) },
     audit: { entries: actor.kind === "party" ? audit.map((a) => ({ ...a, payloadJson: {}, actorId: a.actorId === escrow.payerId || a.actorId === escrow.holderId ? a.actorId : null })) : audit, chain },
-    links:
-      actor.kind === "party"
-        ? undefined
-        : {
-          payer: partyLink(escrow.id, escrow.payerId), holder: partyLink(escrow.id, escrow.holderId),
-          payer_link_code: linkCode(escrow.id, escrow.payerId), holder_link_code: linkCode(escrow.id, escrow.holderId),
-          payer_link: { url: partyLink(escrow.id, escrow.payerId), link_code: linkCode(escrow.id, escrow.payerId) },
-          holder_link: { url: partyLink(escrow.id, escrow.holderId), link_code: linkCode(escrow.id, escrow.holderId) },
-        },
+    links: actor.kind === "party" ? undefined : await getPartyLinks(escrow, db, origin),
   };
 }
 

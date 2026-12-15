@@ -4,7 +4,7 @@ import { migrate } from "@/core/db/migrate";
 import { handleApiRequest } from "@/core/http/router";
 import { seedDemo, seedProfiles, DEMO } from "@/seed";
 import { ProfileRegistry } from "@/core/profiles/registry";
-import { partyToken } from "@/core/access";
+import { getPartyInvitationToken } from "@/core/escrow/invitations";
 import { setAdapters } from "@/core/adapters";
 import { MockPaymentAdapter } from "@/core/adapters/payment";
 import { ConsoleNotificationAdapter } from "@/core/adapters/notification";
@@ -119,5 +119,10 @@ export async function setupPendingClaim({ amountKobo = 4_000_000, depositKobo = 
   return { escrow: e, claim: r.body.claim as { id: string; escrow_id: string }, smsLink: r.body.claim_sms_link as string };
 }
 
-export const payerToken = (escrowId: string) => partyToken(escrowId, DEMO.payerId);
-export const holderToken = (escrowId: string) => partyToken(escrowId, DEMO.holderId);
+async function invitationToken(escrowId: string, userId: string) {
+  const token = await getPartyInvitationToken(escrowId, userId);
+  if (!token) throw new Error(`No active invitation for ${userId} on ${escrowId}`);
+  return token;
+}
+export const payerToken = (escrowId: string) => invitationToken(escrowId, DEMO.payerId);
+export const holderToken = (escrowId: string) => invitationToken(escrowId, DEMO.holderId);

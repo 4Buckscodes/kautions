@@ -4,7 +4,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/core/db/client";
 import { outboxEvents } from "@/core/db/schema";
 import { getEscrowGraph } from "@/core/escrow/queries";
-import { partyLink, verifyDemoToken } from "@/core/access";
+import { verifyDemoToken } from "@/core/access";
 import { demoMode } from "@/core/util/config";
 import { DEMO } from "@/seed";
 import { fmt, fmtDate, ProtectedBy, StateBadge } from "@/components/ui";
@@ -47,8 +47,8 @@ export default async function DemoHub({ params, searchParams }: { params: Promis
     .filter((p) => p.channel === "sms");
 
   const roles = [
-    { key: "guest", title: `${lx.deposit_payer} app`, sub: graph.payer.full_name, href: partyLink(id, escrow.payer_id) },
-    { key: "host", title: `${lx.deposit_holder} app`, sub: graph.holder.full_name, href: partyLink(id, escrow.holder_id) },
+    { key: "guest", title: `${lx.deposit_payer} app`, sub: graph.payer.full_name, href: graph.links?.payer ?? null },
+    { key: "host", title: `${lx.deposit_holder} app`, sub: graph.holder.full_name, href: graph.links?.holder ?? null },
     { key: "mediator", title: "Kautions mediator", sub: "Case file & settlement", href: `/demo/${id}/mediate?k=${k}` },
   ] as const;
 
@@ -69,8 +69,8 @@ export default async function DemoHub({ params, searchParams }: { params: Promis
             <StateBadge state={escrow.state} />
           </div>
           <p style={{ margin: 0 }}>{step.text}</p>
-          {step.who && (
-            <a className="btn" href={roles.find((r) => r.key === step.who)!.href} target="_blank" rel="noopener">
+          {step.who && roles.find((r) => r.key === step.who)!.href && (
+            <a className="btn" href={roles.find((r) => r.key === step.who)!.href!} target="_blank" rel="noopener">
               Open {roles.find((r) => r.key === step.who)!.title} ↗
             </a>
           )}
@@ -95,12 +95,12 @@ export default async function DemoHub({ params, searchParams }: { params: Promis
 
         <section className="card stack">
           <h2>All roles</h2>
-          {roles.map((r) => (
+          {roles.map((r) => r.href ? (
             <a key={r.key} className="btn btn-secondary" href={r.href} target="_blank" rel="noopener" style={{ justifyContent: "space-between" }}>
               <span>{r.title}</span>
               <small>{r.sub} ↗</small>
             </a>
-          ))}
+          ) : <small key={r.key}>{r.title}: invitation expired or revoked.</small>)}
         </section>
 
         <section className="card">

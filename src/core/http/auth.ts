@@ -4,13 +4,14 @@ import { getDb } from "../db/client";
 import { UnauthorizedError } from "../errors";
 import { secret } from "../util/config";
 import { safeEqual, sha256Hex } from "../util/crypto";
-import { isSmsClaimToken, verifyPartyToken } from "../access";
+import { isSmsClaimToken } from "../access";
 import { verifySmsClaimToken } from "../claims/sms-tokens";
+import { verifyPartyInvitation } from "../escrow/invitations";
 
 export type Principal =
   | { kind: "tenant"; tenantId: string; scope: string }
   | { kind: "ops"; scope: "ops" }
-  | { kind: "party"; escrowId: string; userId: string; scope: string; claimToken?: string };
+  | { kind: "party"; escrowId: string; userId: string; scope: string; claimToken?: string; invitationToken?: string };
 
 export const hashApiKey = (key: string) => sha256Hex(`kautions-api-key:${key}`);
 
@@ -38,7 +39,7 @@ export async function authenticateParty(req: Request, escrowId: string, opts: { 
     if (!access) throw new UnauthorizedError("Invalid or expired claim link token");
     return { kind: "party", escrowId, userId: access.payerId, scope: `claim:${access.claimId}`, claimToken: token };
   }
-  const userId = verifyPartyToken(escrowId, token);
-  if (!userId) throw new UnauthorizedError("Invalid or missing party link token");
-  return { kind: "party", escrowId, userId, scope: `party:${userId}` };
+  const userId = await verifyPartyInvitation(escrowId, token);
+  if (!userId) throw new UnauthorizedError("Invalid or expired party link token");
+  return { kind: "party", escrowId, userId, scope: `party:${userId}`, invitationToken: token! };
 }

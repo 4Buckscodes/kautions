@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
-import { isSmsClaimToken, verifyPartyToken } from "@/core/access";
+import { isSmsClaimToken } from "@/core/access";
 import { verifySmsClaimToken } from "@/core/claims/sms-tokens";
+import { verifyPartyInvitation } from "@/core/escrow/invitations";
 import { getEscrowGraph } from "@/core/escrow/queries";
 import { AppError } from "@/core/errors";
 
@@ -16,14 +17,14 @@ export async function loadPartyView(escrowId: string, token: string | undefined,
     if (!access) notFound();
     userId = access.payerId;
     claimId = access.claimId;
-  } else userId = verifyPartyToken(escrowId, token);
+  } else userId = await verifyPartyInvitation(escrowId, token);
   if (!userId) notFound();
   try {
-    const graph = await getEscrowGraph({ kind: "party", escrowId, userId }, escrowId, claimId);
+    const graph = await getEscrowGraph({ kind: "party", escrowId, userId, invitationToken: claimId ? undefined : token }, escrowId, claimId);
     const role = graph.escrow.payer_id === userId ? ("payer" as const) : ("holder" as const);
     return { graph, role, userId, token: token!, claimId };
   } catch (err) {
-    if (err instanceof AppError && err.status === 404) notFound();
+    if (err instanceof AppError && (err.status === 404 || err.status === 401)) notFound();
     throw err;
   }
 }

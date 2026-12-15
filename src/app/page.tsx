@@ -2,7 +2,7 @@ import Link from "next/link";
 import { desc } from "drizzle-orm";
 import { getDb } from "@/core/db/client";
 import { escrows } from "@/core/db/schema";
-import { partyLink } from "@/core/access";
+import { getPartyLinks } from "@/core/escrow/invitations";
 import { fmt, ProtectedBy, StateBadge } from "@/components/ui";
 import { DemoBanner } from "@/components/demo-banner";
 import { demoMode } from "@/core/util/config";
@@ -22,6 +22,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   const full = (await searchParams).demo === "full";
   const demo = process.env.NODE_ENV !== "production";
   const recent = demo ? await getDb().select().from(escrows).orderBy(desc(escrows.createdAt)).limit(10) : [];
+  const recentLinks = await Promise.all(recent.map(async (e) => ({ e, links: await getPartyLinks(e) })));
 
   return (
     <div className="app landing-app">
@@ -98,12 +99,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           <h2>Development demo escrows</h2>
           {recent.length === 0 && <small>None yet. Run the demo script or POST /v1/escrows.</small>}
           <div className="stack">
-            {recent.map((e) => <div key={e.id} className="card">
+            {recentLinks.map(({ e, links }) => <div key={e.id} className="card">
               <div className="row" style={{justifyContent:"space-between"}}><code>{e.id.slice(0,8)}</code><StateBadge state={e.state}/></div>
               <small>{fmt(e.amountKobo,e.currency)} · held {fmt(e.heldBalanceKobo,e.currency)}</small>
               <div className="row" style={{marginTop:".6rem",flexWrap:"wrap"}}>
-                <a className="btn btn-secondary btn-sm" href={partyLink(e.id,e.holderId)}>Holder app</a>
-                <a className="btn btn-secondary btn-sm" href={partyLink(e.id,e.payerId)}>Payer app</a>
+                {links.holder && <a className="btn btn-secondary btn-sm" href={links.holder}>Holder app</a>}
+                {links.payer && <a className="btn btn-secondary btn-sm" href={links.payer}>Payer app</a>}
                 <Link className="btn btn-secondary btn-sm" href={`/ops/escrows/${e.id}`}>Ops</Link>
               </div>
             </div>)}

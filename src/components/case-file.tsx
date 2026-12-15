@@ -175,13 +175,9 @@ export async function CaseFile({
       {showPartyLinks && graph.links && (
         <section className="card stack">
           <h2 className="section-title">Party links</h2>
-          <small>Sent by SMS. Shown here for the demo.</small>
-          <a href={graph.links.holder} target="_blank" rel="noopener">
-            Open as {lx.deposit_holder} ↗
-          </a>
-          <a href={graph.links.payer} target="_blank" rel="noopener">
-            Open as {lx.deposit_payer} ↗
-          </a>
+          <small>Invitation links expire and can be rotated by the tenant or operator.</small>
+          {graph.links.holder ? <><a href={graph.links.holder} target="_blank" rel="noopener">Open as {lx.deposit_holder} ↗</a><small>Expires {fmtDate(graph.links.holder_link.expires_at)}</small></> : <small>{lx.deposit_holder}: invitation {graph.links.holder_link.status}.</small>}
+          {graph.links.payer ? <><a href={graph.links.payer} target="_blank" rel="noopener">Open as {lx.deposit_payer} ↗</a><small>Expires {fmtDate(graph.links.payer_link.expires_at)}</small></> : <small>{lx.deposit_payer}: invitation {graph.links.payer_link.status}.</small>}
         </section>
       )}
     </>
